@@ -1036,11 +1036,11 @@
         <!-- Backup / Restore JSON -->
         <div class="border-t ui-divider pt-3 flex flex-col gap-2">
           <div class="text-xs font-medium ui-text-primary">数据备份与迁移</div>
-          <p class="text-[11px] ui-text-muted">导出角色卡、画师串预设、Vibe 组和连接方案（默认不含 Key，换手机也能一秒导入）。</p>
+          <p class="text-[11px] ui-text-muted">点击「导出备份」可自由勾选要打包的内容（连接方案、API Key、画师串、角色、Vibe、画面提示词与标签、图库图片）。</p>
           <div class="flex items-center gap-2">
-            <button id="btnExportBackup" type="button" class="ui-btn inline-flex items-center justify-center gap-1.5 flex-1 py-1.5 rounded-lg text-xs font-medium"><svg class="icon-sm inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>导出配置</span></button>
+            <button id="btnExportBackup" type="button" class="ui-btn-primary inline-flex items-center justify-center gap-1.5 flex-1 py-1.5 rounded-lg text-xs font-medium"><svg class="icon-sm inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>导出备份</span></button>
             <label class="ui-btn flex-1 py-1.5 rounded-lg text-xs font-medium text-center cursor-pointer">
-              <span class="inline-flex items-center justify-center gap-1.5"><svg class="icon-sm inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span>导入配置</span></span>
+              <span class="inline-flex items-center justify-center gap-1.5"><svg class="icon-sm inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span>导入备份</span></span>
               <input id="importBackupInput" type="file" accept=".json" class="hidden" />
             </label>
           </div>
@@ -1410,6 +1410,92 @@
       <div class="flex items-center justify-end gap-2 pt-1">
         <button id="btnCancelRecipeModal" type="button" class="ui-btn px-3 py-1.5 rounded-lg text-xs">取消</button>
         <button id="btnConfirmSaveRecipe" type="button" class="ui-btn-primary px-4 py-1.5 rounded-lg text-xs font-medium">保存提示词</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Export Backup Checklist Modal -->
+  <div id="exportBackupModal" class="hidden fixed inset-0 z-[74] flex items-center justify-center p-4" style="background: rgba(0,0,0,0.52); backdrop-filter: blur(4px);">
+    <div class="ui-panel w-full max-w-md p-4 sm:p-5 flex flex-col gap-3 max-h-[90vh] overflow-y-auto custom-scroll">
+      <div class="flex items-center justify-between border-b ui-divider pb-2.5">
+        <h3 class="text-sm font-semibold ui-text-primary">选择要导出的备份内容</h3>
+        <button id="btnCloseExportBackup" type="button" class="ui-btn px-2 py-1 rounded-lg text-xs">✕</button>
+      </div>
+      <div class="flex flex-col gap-2 text-xs">
+        <label class="ui-subcard px-3 py-2.5 flex items-center justify-between gap-3 cursor-pointer">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <input id="bkOptProfiles" type="checkbox" checked class="w-4 h-4 accent-zinc-900 dark:accent-zinc-100 shrink-0" />
+            <span class="flex flex-col min-w-0">
+              <span class="font-medium ui-text-primary">连接方案</span>
+              <span class="text-[10px] ui-text-muted">中转地址、模型配置等</span>
+            </span>
+          </span>
+          <span id="bkCountProfiles" class="text-[11px] ui-text-muted shrink-0">0 个</span>
+        </label>
+        <label class="ui-subcard px-3 py-2.5 flex items-center justify-between gap-3 cursor-pointer">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <input id="bkOptApiKey" type="checkbox" class="w-4 h-4 accent-zinc-900 dark:accent-zinc-100 shrink-0" />
+            <span class="flex flex-col min-w-0">
+              <span class="font-medium ui-text-primary">包含 API Key</span>
+              <span class="text-[10px] text-amber-600 dark:text-amber-400">仅限自己换设备备份，勿发给他人</span>
+            </span>
+          </span>
+          <span id="bkCountKeys" class="text-[11px] ui-text-muted shrink-0">0 个</span>
+        </label>
+        <label class="ui-subcard px-3 py-2.5 flex items-center justify-between gap-3 cursor-pointer">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <input id="bkOptArtists" type="checkbox" checked class="w-4 h-4 accent-zinc-900 dark:accent-zinc-100 shrink-0" />
+            <span class="font-medium ui-text-primary">画师串预设</span>
+          </span>
+          <span id="bkCountArtists" class="text-[11px] ui-text-muted shrink-0">0 个</span>
+        </label>
+        <label class="ui-subcard px-3 py-2.5 flex items-center justify-between gap-3 cursor-pointer">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <input id="bkOptChars" type="checkbox" checked class="w-4 h-4 accent-zinc-900 dark:accent-zinc-100 shrink-0" />
+            <span class="font-medium ui-text-primary">角色预设</span>
+          </span>
+          <span id="bkCountChars" class="text-[11px] ui-text-muted shrink-0">0 个</span>
+        </label>
+        <label class="ui-subcard px-3 py-2.5 flex items-center justify-between gap-3 cursor-pointer">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <input id="bkOptVibes" type="checkbox" checked class="w-4 h-4 accent-zinc-900 dark:accent-zinc-100 shrink-0" />
+            <span class="font-medium ui-text-primary">Vibe 组</span>
+          </span>
+          <span id="bkCountVibes" class="text-[11px] ui-text-muted shrink-0">0 组</span>
+        </label>
+        <label class="ui-subcard px-3 py-2.5 flex items-center justify-between gap-3 cursor-pointer">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <input id="bkOptRecipes" type="checkbox" checked class="w-4 h-4 accent-zinc-900 dark:accent-zinc-100 shrink-0" />
+            <span class="flex flex-col min-w-0">
+              <span class="font-medium ui-text-primary">画面提示词 & 标签分组</span>
+              <span class="text-[10px] ui-text-muted">含缩略图、正负向词和自定义标签</span>
+            </span>
+          </span>
+          <span id="bkCountRecipes" class="text-[11px] ui-text-muted shrink-0 text-right">0 条</span>
+        </label>
+        <label class="ui-subcard px-3 py-2.5 flex items-center justify-between gap-3 cursor-pointer">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <input id="bkOptGallery" type="checkbox" class="w-4 h-4 accent-zinc-900 dark:accent-zinc-100 shrink-0" />
+            <span class="flex flex-col min-w-0">
+              <span class="font-medium ui-text-primary">本地图库图片</span>
+              <span class="text-[10px] ui-text-muted">图库较大时导出文件会比较大，请耐心等待</span>
+            </span>
+          </span>
+          <span id="bkCountGallery" class="text-[11px] ui-text-muted shrink-0 text-right">0 张</span>
+        </label>
+      </div>
+      <div class="flex items-center justify-between gap-2 pt-2 border-t ui-divider">
+        <div class="flex items-center gap-2">
+          <button id="btnBkSelectAll" type="button" class="text-[11px] ui-text-secondary hover:underline">全选</button>
+          <span class="text-[11px] ui-text-muted">·</span>
+          <button id="btnBkSelectNone" type="button" class="text-[11px] ui-text-secondary hover:underline">清空</button>
+          <span id="bkEstSize" class="text-[10px] ui-text-muted ml-1"></span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnCancelExportBackup" type="button" class="ui-btn px-3 py-1.5 rounded-lg text-xs">取消</button>
+          <button id="btnConfirmExportBackup" type="button" class="ui-btn-primary px-3.5 py-1.5 rounded-lg text-xs font-medium">确认导出</button>
+        </div>
       </div>
     </div>
   </div>
@@ -7816,47 +7902,161 @@
         });
       });
 
-      // ---- Backup & Restore JSON ----
-      $('btnExportBackup').onclick = () => {
-        const safeProfiles = studioState.profiles.map(p => ({ ...p, apiKey: '' }));
+      // ---- Backup & Restore JSON (v2 with checklist) ----
+      const fmtMb = (bytes) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+      function calcBkEstSize() {
+        let bytes = 0;
+        if ($('bkOptProfiles').checked) bytes += JSON.stringify(studioState.profiles).length;
+        if ($('bkOptArtists').checked) bytes += JSON.stringify(studioState.artistPresets).length;
+        if ($('bkOptChars').checked) bytes += JSON.stringify(studioState.charCards).length;
+        if ($('bkOptVibes').checked) bytes += JSON.stringify(studioState.vibeGroups).length;
+        if ($('bkOptRecipes').checked) {
+          bytes += studioState.recipeItems.reduce((s, x) => s + ((x.thumb || '').length + (x.scenePrompt || '').length + (x.uc || '').length + 120), 0);
+        }
+        if ($('bkOptGallery').checked) {
+          bytes += studioState.galleryItems.reduce((s, x) => s + ((x.dataUrl || '').length + 250), 0);
+        }
+        if ($('bkEstSize')) $('bkEstSize').textContent = bytes > 1024 * 1024 ? `约 ${fmtMb(bytes)}` : `约 ${Math.max(1, Math.round(bytes / 1024))} KB`;
+      }
+
+      function openExportBackupModal() {
+        const keysCount = studioState.profiles.filter(p => (p.apiKey || '').trim()).length;
+        const recBytes = studioState.recipeItems.reduce((s, x) => s + ((x.thumb || '').length * 0.75), 0);
+        const galBytes = studioState.galleryItems.reduce((s, x) => s + (x.sizeBytes || ((x.dataUrl || '').length * 0.75)), 0);
+        $('bkCountProfiles').textContent = `${studioState.profiles.length} 个`;
+        $('bkCountKeys').textContent = `${keysCount} 个`;
+        $('bkCountArtists').textContent = `${studioState.artistPresets.length} 个`;
+        $('bkCountChars').textContent = `${studioState.charCards.length} 个`;
+        $('bkCountVibes').textContent = `${studioState.vibeGroups.length} 组`;
+        $('bkCountRecipes').textContent = `${studioState.recipeItems.length} 条 · ${fmtMb(recBytes)}`;
+        $('bkCountGallery').textContent = `${studioState.galleryItems.length} 张 · ${fmtMb(galBytes)}`;
+        calcBkEstSize();
+        $('exportBackupModal').classList.remove('hidden');
+      }
+
+      ['bkOptProfiles', 'bkOptApiKey', 'bkOptArtists', 'bkOptChars', 'bkOptVibes', 'bkOptRecipes', 'bkOptGallery'].forEach(id => {
+        if ($(id)) $(id).addEventListener('change', () => {
+          if (id === 'bkOptApiKey' && $('bkOptApiKey').checked) $('bkOptProfiles').checked = true;
+          if (id === 'bkOptProfiles' && !$('bkOptProfiles').checked) $('bkOptApiKey').checked = false;
+          calcBkEstSize();
+        });
+      });
+
+      $('btnExportBackup').onclick = openExportBackupModal;
+      $('btnCloseExportBackup').onclick = () => $('exportBackupModal').classList.add('hidden');
+      $('btnCancelExportBackup').onclick = () => $('exportBackupModal').classList.add('hidden');
+      $('btnBkSelectAll').onclick = () => {
+        ['bkOptProfiles', 'bkOptApiKey', 'bkOptArtists', 'bkOptChars', 'bkOptVibes', 'bkOptRecipes', 'bkOptGallery'].forEach(id => { $(id).checked = true; });
+        calcBkEstSize();
+      };
+      $('btnBkSelectNone').onclick = () => {
+        ['bkOptProfiles', 'bkOptApiKey', 'bkOptArtists', 'bkOptChars', 'bkOptVibes', 'bkOptRecipes', 'bkOptGallery'].forEach(id => { $(id).checked = false; });
+        calcBkEstSize();
+      };
+
+      $('btnConfirmExportBackup').onclick = () => {
+        const incProfiles = $('bkOptProfiles').checked;
+        const incKey = $('bkOptApiKey').checked;
+        const incArtists = $('bkOptArtists').checked;
+        const incChars = $('bkOptChars').checked;
+        const incVibes = $('bkOptVibes').checked;
+        const incRecipes = $('bkOptRecipes').checked;
+        const incGallery = $('bkOptGallery').checked;
+        if (!incProfiles && !incArtists && !incChars && !incVibes && !incRecipes && !incGallery) {
+          showToast('请至少勾选一项要导出的内容');
+          return;
+        }
         const backup = {
-          version: 1,
-          exportedAt: new Date().toISOString(),
-          profiles: safeProfiles,
-          artistPresets: studioState.artistPresets,
-          charCards: studioState.charCards,
-          vibeGroups: studioState.vibeGroups
+          version: 2,
+          app: 'GemY Lab',
+          exportedAt: new Date().toISOString()
         };
-        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+        if (incProfiles) {
+          backup.profiles = studioState.profiles.map(p => ({ ...p, apiKey: incKey ? (p.apiKey || '') : '' }));
+          backup.includesApiKey = incKey;
+        }
+        if (incArtists) backup.artistPresets = studioState.artistPresets;
+        if (incChars) backup.charCards = studioState.charCards;
+        if (incVibes) backup.vibeGroups = studioState.vibeGroups;
+        if (incRecipes) {
+          backup.recipeTags = studioState.recipeTags;
+          backup.recipeItems = studioState.recipeItems;
+        }
+        if (incGallery) backup.galleryItems = studioState.galleryItems;
+
+        const blob = new Blob([JSON.stringify(backup)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `NAI_Studio_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+        a.download = `GemY_Lab_Backup_${new Date().toISOString().slice(0, 10)}.json`;
         a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 2000);
-        showToast('配置已导出（默认不含 API Key，可安心备份）');
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        $('exportBackupModal').classList.add('hidden');
+        const notes = [];
+        if (incKey) notes.push('含 Key');
+        if (incRecipes) notes.push(`${studioState.recipeItems.length} 条提示词`);
+        if (incGallery) notes.push(`${studioState.galleryItems.length} 张图`);
+        showToast(notes.length ? `备份已导出（${notes.join(' · ')}）` : '备份已导出');
       };
+
       $('importBackupInput').onchange = async (e) => {
         const f = e.target.files[0];
         if (!f) return;
         try {
           const data = JSON.parse(await f.text());
-          if (Array.isArray(data.artistPresets)) studioState.artistPresets = data.artistPresets;
-          if (Array.isArray(data.charCards)) studioState.charCards = data.charCards;
-          if (Array.isArray(data.vibeGroups)) studioState.vibeGroups = data.vibeGroups;
+          const imported = [];
+          if (Array.isArray(data.artistPresets)) { studioState.artistPresets = data.artistPresets; imported.push(`画师串 ${data.artistPresets.length}`); }
+          if (Array.isArray(data.charCards)) { studioState.charCards = data.charCards; imported.push(`角色 ${data.charCards.length}`); }
+          if (Array.isArray(data.vibeGroups)) { studioState.vibeGroups = data.vibeGroups; imported.push(`Vibe ${data.vibeGroups.length}`); }
           if (Array.isArray(data.profiles) && data.profiles.length) {
+            let added = 0;
             data.profiles.forEach(np => {
-              if (!studioState.profiles.some(ep => ep.id === np.id)) {
+              const exist = studioState.profiles.find(ep => ep.id === np.id);
+              if (!exist) {
                 studioState.profiles.push(np);
+                added++;
+              } else if (np.apiKey && !exist.apiKey) {
+                exist.apiKey = np.apiKey;
               }
             });
+            imported.push(`连接方案 ${added || data.profiles.length}`);
+          }
+          if (Array.isArray(data.recipeTags)) {
+            data.recipeTags.forEach(t => {
+              if (typeof t === 'string' && t.trim() && !studioState.recipeTags.includes(t.trim())) {
+                studioState.recipeTags.push(t.trim());
+              }
+            });
+          }
+          if (Array.isArray(data.recipeItems)) {
+            for (const rec of data.recipeItems) {
+              if (!rec || !rec.id) continue;
+              await idbPutRecipe(rec);
+              const idx = studioState.recipeItems.findIndex(x => x.id === rec.id);
+              if (idx >= 0) studioState.recipeItems[idx] = rec;
+              else studioState.recipeItems.push(rec);
+            }
+            imported.push(`画面提示词 ${data.recipeItems.length}`);
+          }
+          if (Array.isArray(data.galleryItems)) {
+            for (const item of data.galleryItems) {
+              if (!item || !item.id || !item.dataUrl) continue;
+              await idbPutItem(item);
+              const idx = studioState.galleryItems.findIndex(x => x.id === item.id);
+              if (idx >= 0) studioState.galleryItems[idx] = item;
+              else studioState.galleryItems.push(item);
+            }
+            studioState.galleryItems.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            imported.push(`图库 ${data.galleryItems.length}`);
           }
           renderConnectionUI();
           renderArtistPresets();
           renderCharCards();
           renderVibeUI();
+          renderLibraryPage();
+          renderGalleryPage();
           saveStudioStorage();
-          showToast('配置导入成功！');
+          showToast(imported.length ? `已导入：${imported.join(' / ')}` : '备份导入成功');
         } catch (err) {
           showToast('导入失败：不是有效的备份 JSON');
         }
