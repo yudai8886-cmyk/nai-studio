@@ -1142,7 +1142,8 @@
         <label for="artistModalUc" class="block text-[11px] ui-text-secondary mb-1">配套负向提示词（可选，启用时同步填入）</label>
         <textarea id="artistModalUc" rows="2" class="ui-input w-full px-2.5 py-2 text-xs leading-relaxed" placeholder="例如：3d, photorealistic, harsh shadow..."></textarea>
       </div>
-      <div class="flex justify-end gap-2">
+      <div class="flex items-center justify-end gap-2 flex-wrap">
+        <button id="btnSaveAsArtistModal" type="button" class="hidden ui-btn px-3 py-1.5 rounded-lg text-xs font-medium mr-auto">另存为新预设</button>
         <button id="btnCancelArtistModal" type="button" class="ui-btn px-3 py-1.5 rounded-lg text-xs">取消</button>
         <button id="btnSaveArtistModal" type="button" class="ui-btn-primary px-4 py-1.5 rounded-lg text-xs font-medium">保存预设</button>
       </div>
@@ -6405,6 +6406,7 @@
       function openArtistModal(preset) {
         editingArtistId = preset ? preset.id : null;
         $('artistModalTitle').textContent = preset ? '编辑画师串 / 预设胶囊' : '新增画师串 / 预设胶囊';
+        if ($('btnSaveAsArtistModal')) $('btnSaveAsArtistModal').classList.toggle('hidden', !preset);
         $('artistModalName').value = preset ? (preset.name || '') : '';
         $('artistModalTags').value = preset ? (preset.tags || '') : '';
         $('artistModalUc').value = preset ? (preset.uc || '') : '';
@@ -6451,6 +6453,30 @@
         saveStudioStorage();
         showToast('画师串预设已保存');
       };
+      if ($('btnSaveAsArtistModal')) {
+        $('btnSaveAsArtistModal').onclick = () => {
+          let name = $('artistModalName').value.trim();
+          const tags = $('artistModalTags').value.trim();
+          const uc = $('artistModalUc').value.trim();
+          if (!name || (!tags && !uc)) { showToast('请填写名称，以及至少一项正向或负向提示词'); return; }
+          if (editingArtistId) {
+            const orig = studioState.artistPresets.find(x => x.id === editingArtistId);
+            if (orig && orig.name === name) name = `${name} 副本`;
+          }
+          studioState.artistPresets.push({
+            id: 'art_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+            name,
+            tags,
+            uc,
+            thumb: studioState.editingArtistThumb
+          });
+          $('artistModal').classList.add('hidden');
+          renderArtistPresets();
+          if (typeof renderLibraryPage === 'function') renderLibraryPage();
+          saveStudioStorage();
+          showToast(`已另存为「${name}」`);
+        };
+      }
 
       // ---- Character Cards ----
       function renderCharCards() {
