@@ -1,0 +1,19 @@
+{
+  "name": "GemY Lab",
+  "short_name": "GemY Lab",
+  "description": "GemY Lab — NAI 私人一体机工作台",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FFF9EE",
+  "theme_color": "#FFF9EE",
+  "icons": [
+    {
+      "src": "./icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

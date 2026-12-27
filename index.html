@@ -3,7 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>NAI 护图工坊 · 极简日夜版 · 多图拼图 & 水印防垫</title>
+  <title>GemY Lab</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icon.png" />
+  <link rel="apple-touch-icon" href="./icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="GemY Lab" />
+  <meta name="theme-color" content="#FFF9EE" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <style>
     :root, [data-theme="day"] {
@@ -1434,6 +1440,17 @@
             多图拼图
           </button>
         </div>
+
+        <div class="w-full flex items-center gap-2 pt-2 border-t ui-divider">
+          <label for="fileInput" class="ui-btn flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium cursor-pointer whitespace-nowrap">
+            <svg class="icon-sm shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+            <span>导入图片</span>
+          </label>
+          <button id="btnProtectQuickExport" type="button" class="ui-btn-primary flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium whitespace-nowrap">
+            <svg class="icon-sm shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>导出 / 存相册</span>
+          </button>
+        </div>
       </div>
 
       <!-- Canvas Console -->
@@ -1443,7 +1460,7 @@
             <span id="previewTitleLabel" class="text-[11px] font-medium ui-text-muted shrink-0">实时预览</span>
             <span id="currentFileName" class="text-xs ui-text-primary font-medium truncate max-w-[160px] sm:max-w-[260px]">未导入图片</span>
             <span id="imageCountBadge" class="text-[11px] px-2 py-0.5 rounded-full ui-badge-neutral font-medium shrink-0">0 张</span>
-            <button id="btnProtectPickFromGallery" type="button" class="ui-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium"><svg class="icon-sm inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span>从图库选图</span></button>
+            <button id="btnProtectPickFromGallery" type="button" class="ui-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap shrink-0"><svg class="icon-sm inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span>从图库选图</span></button>
           </div>
           <div class="flex items-center gap-1.5 flex-wrap">
             <button id="btnToggleEraser" type="button" class="ui-btn inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium select-none">
@@ -1840,6 +1857,7 @@
           <select id="patType" class="ui-select w-full px-3 py-2 text-xs">
             <option value="sparkleLattice" selected>星芒碎钻网</option>
             <option value="moireWave">水波莫尔干涉纹 (强力)</option>
+            <option value="diagonalLines">经典斜纹</option>
             <option value="crossHatch">细密交叉斜纹网</option>
             <option value="halftoneDots">半调波点阵</option>
             <option value="hexShield">蜂巢六边形晶格</option>
@@ -2744,6 +2762,12 @@
             else ctx.lineTo(x, y + dy);
           }
           ctx.stroke();
+        }
+      } else if (type === 'diagonalLines') {
+        ctx.strokeStyle = 'rgba(110,110,125,0.55)';
+        ctx.lineWidth = Math.max(1, scale * 0.08);
+        for (let i = -h; i < w + h; i += scale) {
+          ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i - h, h); ctx.stroke();
         }
       } else if (type === 'crossHatch') {
         ctx.strokeStyle = 'rgba(110,110,125,0.55)';
@@ -5046,6 +5070,7 @@
     // Bind Events
     initTheme();
     $('btnThemeToggle').onclick = () => applyTheme(state.theme === 'day' ? 'night' : 'day');
+    if ($('btnProtectQuickExport')) $('btnProtectQuickExport').onclick = () => { if ($('btnSaveAlbum')) $('btnSaveAlbum').click(); };
     $('fileInput').onchange = (e) => { loadFiles(e.target.files); e.target.value = ''; };
 
     // Dropzone drag & drop
