@@ -1427,8 +1427,8 @@
           <span class="flex items-center gap-2.5 min-w-0">
             <input id="bkOptProfiles" type="checkbox" checked class="w-4 h-4 accent-zinc-900 dark:accent-zinc-100 shrink-0" />
             <span class="flex flex-col min-w-0">
-              <span class="font-medium ui-text-primary">连接方案</span>
-              <span class="text-[10px] ui-text-muted">中转地址、模型配置等</span>
+              <span class="font-medium ui-text-primary">所有 API 连接方案</span>
+              <span class="text-[10px] ui-text-muted">包含所有中转 / 官方 URL 与方案名</span>
             </span>
           </span>
           <span id="bkCountProfiles" class="text-[11px] ui-text-muted shrink-0">0 个</span>
@@ -1437,7 +1437,7 @@
           <span class="flex items-center gap-2.5 min-w-0">
             <input id="bkOptApiKey" type="checkbox" class="w-4 h-4 accent-zinc-900 dark:accent-zinc-100 shrink-0" />
             <span class="flex flex-col min-w-0">
-              <span class="font-medium ui-text-primary">包含 API Key</span>
+              <span class="font-medium ui-text-primary">一并包含所有 Key</span>
               <span class="text-[10px] text-amber-600 dark:text-amber-400">仅限自己换设备备份，勿发给他人</span>
             </span>
           </span>
@@ -7973,6 +7973,7 @@
         };
         if (incProfiles) {
           backup.profiles = studioState.profiles.map(p => ({ ...p, apiKey: incKey ? (p.apiKey || '') : '' }));
+          backup.activeProfileId = studioState.activeProfileId;
           backup.includesApiKey = incKey;
         }
         if (incArtists) backup.artistPresets = studioState.artistPresets;
@@ -8009,17 +8010,23 @@
           if (Array.isArray(data.charCards)) { studioState.charCards = data.charCards; imported.push(`角色 ${data.charCards.length}`); }
           if (Array.isArray(data.vibeGroups)) { studioState.vibeGroups = data.vibeGroups; imported.push(`Vibe ${data.vibeGroups.length}`); }
           if (Array.isArray(data.profiles) && data.profiles.length) {
-            let added = 0;
+            let updated = 0;
             data.profiles.forEach(np => {
+              if (!np || !np.id) return;
               const exist = studioState.profiles.find(ep => ep.id === np.id);
               if (!exist) {
-                studioState.profiles.push(np);
-                added++;
-              } else if (np.apiKey && !exist.apiKey) {
-                exist.apiKey = np.apiKey;
+                studioState.profiles.push({ ...np });
+                updated++;
+              } else {
+                const keepKey = (np.apiKey && String(np.apiKey).trim()) ? np.apiKey : (exist.apiKey || '');
+                Object.assign(exist, np, { apiKey: keepKey });
+                updated++;
               }
             });
-            imported.push(`连接方案 ${added || data.profiles.length}`);
+            if (data.activeProfileId && studioState.profiles.some(ep => ep.id === data.activeProfileId)) {
+              studioState.activeProfileId = data.activeProfileId;
+            }
+            imported.push(`API 方案 ${updated}`);
           }
           if (Array.isArray(data.recipeTags)) {
             data.recipeTags.forEach(t => {
