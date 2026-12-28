@@ -718,14 +718,47 @@
 
         <!-- Base Prompt -->
         <div>
-          <div class="flex items-center justify-between mb-1">
+          <div class="flex items-center justify-between gap-2 mb-1 flex-wrap">
             <label for="studioPrompt" class="text-xs font-medium ui-text-primary">本次生图提示词 (场景 / 动作 / 构图)</label>
-            <label class="inline-flex items-center gap-1.5 text-[11px] ui-text-muted cursor-pointer">
-              <input id="studioQualityToggle" type="checkbox" checked class="rounded" />
-              <span>自动质量词</span>
-            </label>
+            <div class="flex items-center gap-3">
+              <label class="inline-flex items-center gap-1 text-[11px] ui-text-muted cursor-pointer" title="输入至少 2 个字母时自动提示高频词与 NovelAI 在线建议">
+                <input id="studioAutoCompleteToggle" type="checkbox" checked class="rounded" />
+                <span>词库补全</span>
+              </label>
+              <label class="inline-flex items-center gap-1 text-[11px] ui-text-muted cursor-pointer">
+                <input id="studioQualityToggle" type="checkbox" checked class="rounded" />
+                <span>自动质量词</span>
+              </label>
+            </div>
           </div>
           <textarea id="studioPrompt" rows="4" class="ui-input w-full px-3 py-2 text-xs leading-relaxed resize-y" placeholder="只填本次想画的场景、动作或构图即可；已选的画师串与角色卡会在点击生图时自动组合~"></textarea>
+        </div>
+
+        <!-- Text Rendering Block (NovelAI V4.5 / V5) -->
+        <div id="studioTextBlock" class="ui-subcard p-2.5 flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="studioTextToggle" class="flex items-center gap-1.5 cursor-pointer select-none min-w-0">
+              <svg class="w-3.5 h-3.5 ui-text-secondary shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+              <span class="text-xs font-medium ui-text-primary">画面文字 (Text)</span>
+              <span id="studioTextBadge" class="hidden text-[10px] px-1.5 py-0.5 rounded-md ui-pill font-medium">中文</span>
+            </label>
+            <label class="ui-switch shrink-0" title="开启后将在正向提示词最末尾自动追加 Text 块">
+              <input id="studioTextToggle" type="checkbox" />
+              <span class="ui-switch-track"></span>
+            </label>
+          </div>
+          <div id="studioTextBody" class="hidden flex flex-col gap-2 pt-2 border-t ui-divider">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div id="studioTextLangGroup" class="flex items-center gap-1.5">
+                <button type="button" data-text-lang="zh" class="studio-text-lang-btn ui-btn-primary px-2.5 py-1 rounded-lg text-[11px] font-medium">中文</button>
+                <button type="button" data-text-lang="en" class="studio-text-lang-btn ui-btn-secondary px-2.5 py-1 rounded-lg text-[11px] font-medium">英文</button>
+                <button type="button" data-text-lang="ja" class="studio-text-lang-btn ui-btn-secondary px-2.5 py-1 rounded-lg text-[11px] font-medium">日文</button>
+              </div>
+              <button id="btnClearStudioText" type="button" class="hidden text-[11px] ui-text-muted hover:underline px-1">清空</button>
+            </div>
+            <textarea id="studioTextContent" rows="2" class="ui-input w-full px-3 py-1.5 text-xs leading-relaxed resize-y" placeholder="输入想在画面里写的文字，例如：早安 / Happy Birthday / おはよう"></textarea>
+            <div id="studioTextPreview" class="text-[11px] ui-text-muted leading-snug break-all">输入文字后，生图时会自动追加到正向提示词最末尾（并自动避开 no text）</div>
+          </div>
         </div>
 
         <!-- Undesired Content -->
@@ -5694,6 +5727,7 @@
         activeProfileId: 'prof_relay_default',
         artistPresets: JSON.parse(JSON.stringify(defaultArtists)),
         activeArtistIds: [],
+        textLang: 'zh',
         charCards: JSON.parse(JSON.stringify(defaultChars)),
         activeCharIds: [],
         charCoords: {}, // { charId: { x: 0.5, y: 0.5 } }
@@ -5941,6 +5975,9 @@
             if (d.variety != null && $('studioVariety')) $('studioVariety').checked = !!d.variety;
             if (d.varietySigma && $('studioVarietySigma')) $('studioVarietySigma').value = d.varietySigma;
             if (d.autoSend != null && $('studioAutoSendProtect')) $('studioAutoSendProtect').checked = !!d.autoSend;
+            if (d.textEnabled != null && $('studioTextToggle')) $('studioTextToggle').checked = !!d.textEnabled;
+            if (d.textLang && ['zh', 'en', 'ja'].includes(d.textLang)) studioState.textLang = d.textLang;
+            if (typeof d.textContent === 'string' && $('studioTextContent')) $('studioTextContent').value = d.textContent;
           }
         } catch (e) {}
       }
@@ -5971,7 +6008,10 @@
               noiseSchedule: $('studioNoiseSchedule').value,
               variety: $('studioVariety').checked,
               varietySigma: Number($('studioVarietySigma').value) || 58,
-              autoSend: $('studioAutoSendProtect').checked
+              autoSend: $('studioAutoSendProtect').checked,
+              textEnabled: $('studioTextToggle') ? $('studioTextToggle').checked : false,
+              textLang: studioState.textLang || 'zh',
+              textContent: $('studioTextContent') ? $('studioTextContent').value : ''
             }
           };
           // Only store heavy asset library in localStorage if IndexedDB is unavailable
@@ -7391,6 +7431,62 @@
         if (f && f.type === 'image/png') inspectPngAndShowModal(f);
       });
 
+      // ---- Text Rendering Helpers (V4.5 / V5) ----
+      const STUDIO_TEXT_LANG_MAP = {
+        zh: { label: '中文', tag: 'text, chinese text' },
+        en: { label: '英文', tag: 'text, english text' },
+        ja: { label: '日文', tag: 'text, japanese text' }
+      };
+
+      function getStudioTextConfig() {
+        const enabled = !!($('studioTextToggle') && $('studioTextToggle').checked);
+        const lang = STUDIO_TEXT_LANG_MAP[studioState.textLang] ? studioState.textLang : 'zh';
+        const raw = $('studioTextContent') ? $('studioTextContent').value : '';
+        const text = raw.trim().replace(/\s*\r?\n+\s*/g, ' ');
+        return { enabled, lang, text, langInfo: STUDIO_TEXT_LANG_MAP[lang] };
+      }
+
+      function stripNoTextTags(str) {
+        if (!str) return '';
+        return str
+          .replace(/(?:^|,\s*)(?:[\{\[\(]*\s*(?:-?\d+(?:\.\d+)?::)?\s*no\s+text\s*(?:::\s*)?[\}\]\)]*)(?=\s*(?:,|$))/gi, '')
+          .replace(/,\s*,+/g, ', ')
+          .replace(/^\s*,\s*|\s*,\s*$/g, '')
+          .trim();
+      }
+
+      function buildStudioTextTail() {
+        const cfg = getStudioTextConfig();
+        if (!cfg.enabled || !cfg.text) return '';
+        return `${cfg.langInfo.tag}, Text: ${cfg.text}`;
+      }
+
+      function syncStudioTextUI() {
+        const cfg = getStudioTextConfig();
+        const body = $('studioTextBody');
+        const badge = $('studioTextBadge');
+        const preview = $('studioTextPreview');
+        const clearBtn = $('btnClearStudioText');
+        if (body) body.classList.toggle('hidden', !cfg.enabled);
+        if (badge) {
+          badge.classList.toggle('hidden', !cfg.enabled);
+          badge.textContent = cfg.text ? `${cfg.langInfo.label} · 已填` : cfg.langInfo.label;
+        }
+        if (clearBtn) clearBtn.classList.toggle('hidden', !cfg.text);
+        document.querySelectorAll('.studio-text-lang-btn').forEach(btn => {
+          const active = btn.dataset.textLang === cfg.lang;
+          btn.classList.toggle('ui-btn-primary', active);
+          btn.classList.toggle('ui-btn-secondary', !active);
+        });
+        if (preview) {
+          if (cfg.text) {
+            preview.textContent = `末尾追加：${cfg.langInfo.tag}, Text: ${cfg.text}`;
+          } else {
+            preview.textContent = '输入文字后，生图时会自动追加到正向提示词最末尾（并自动避开 no text）';
+          }
+        }
+      }
+
       // ---- Build Request Body ----
       function buildGenerateRequest(prof, seedOverride) {
         const model = getEffectiveModel();
@@ -7413,9 +7509,13 @@
         const artistNegParts = activeArtists.map(a => (a.uc || '').trim()).filter(Boolean);
 
         const userPrompt = $('studioPrompt').value.trim();
+        const textTail = buildStudioTextTail();
         let basePrompt = [...artistPosParts, userPrompt].filter(Boolean).join(', ');
         if (qualityOn && !basePrompt.includes('very aesthetic')) {
           basePrompt = basePrompt ? `${basePrompt}, masterpiece, best quality, very aesthetic` : 'masterpiece, best quality, very aesthetic';
+        }
+        if (textTail) {
+          basePrompt = stripNoTextTags(basePrompt);
         }
         const userUc = $('studioUc').value.trim();
         const ucParts = [];
@@ -7430,7 +7530,7 @@
         const useCoords = $('studioUseCoords').checked && activeChars.length > 0;
 
         if (prof.type === 'openai-compat') {
-          const fullPrompt = [basePrompt, ...activeChars.map(c => c.prompt)].filter(Boolean).join(', ');
+          const fullPrompt = [basePrompt, ...activeChars.map(c => c.prompt), textTail].filter(Boolean).join(', ');
           return {
             model,
             prompt: fullPrompt,
@@ -7465,7 +7565,7 @@
           noise_schedule: noiseSchedule,
           v4_prompt: {
             caption: {
-              base_caption: basePrompt,
+              base_caption: textTail ? (basePrompt ? `${basePrompt}, ${textTail}` : textTail) : basePrompt,
               char_captions: charCaptions
             },
             use_coords: useCoords,
@@ -7525,8 +7625,9 @@
           params.extra_noise_seed = seed;
         }
 
+        const finalBasePrompt = textTail ? (basePrompt ? `${basePrompt}, ${textTail}` : textTail) : basePrompt;
         return {
-          input: basePrompt,
+          input: finalBasePrompt,
           model,
           action,
           parameters: params
@@ -7638,7 +7739,7 @@
           showStudioError('请先填写有效的接口地址 (Base URL)。');
           return;
         }
-        if (!$('studioPrompt').value.trim() && !studioState.activeCharIds.length && !studioState.activeArtistIds.length) {
+        if (!$('studioPrompt').value.trim() && !studioState.activeCharIds.length && !studioState.activeArtistIds.length && !buildStudioTextTail()) {
           showStudioError('请先输入提示词，或点选画师串 / 角色卡。');
           return;
         }
@@ -7981,6 +8082,34 @@
           saveStudioStorage();
         });
       });
+
+      if ($('studioTextToggle')) {
+        $('studioTextToggle').addEventListener('change', () => {
+          syncStudioTextUI();
+          saveStudioStorage();
+        });
+      }
+      if ($('studioTextContent')) {
+        $('studioTextContent').addEventListener('input', () => {
+          syncStudioTextUI();
+          saveStudioStorage();
+        });
+      }
+      if ($('btnClearStudioText')) {
+        $('btnClearStudioText').onclick = () => {
+          if ($('studioTextContent')) $('studioTextContent').value = '';
+          syncStudioTextUI();
+          saveStudioStorage();
+        };
+      }
+      document.querySelectorAll('.studio-text-lang-btn').forEach(btn => {
+        btn.onclick = () => {
+          studioState.textLang = btn.dataset.textLang || 'zh';
+          syncStudioTextUI();
+          saveStudioStorage();
+        };
+      });
+      syncStudioTextUI();
 
       // ---- Backup & Restore JSON (v2 with checklist) ----
       const fmtMb = (bytes) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -9375,8 +9504,383 @@
         }
       }
 
+
+      // ---- Prompt Tag Autocomplete (NovelAI Online suggest-tags + Local High-Freq & Recent Fallback) ----
+      const TAG_AC_PREF_KEY = 'nai_private_tag_ac_v1';
+      const TAG_AC_RECENT_KEY = 'nai_private_tag_ac_recent_v1';
+      let tagAcEnabled = true;
+      let tagAcRecent = [];
+      try {
+        const pref = localStorage.getItem(TAG_AC_PREF_KEY);
+        if (pref === '0') tagAcEnabled = false;
+        const recRaw = localStorage.getItem(TAG_AC_RECENT_KEY);
+        if (recRaw) {
+          const parsed = JSON.parse(recRaw);
+          if (Array.isArray(parsed)) tagAcRecent = parsed.filter(x => typeof x === 'string' && x.trim()).slice(0, 60);
+        }
+      } catch (_) {}
+
+      const LOCAL_POS_TAGS = [
+        // Subjects & Count
+        '1girl','2girls','1boy','2boys','1girl, 1boy','solo','couple','multiple girls','multiple boys','no humans',
+        // Framing & Camera
+        'portrait','close-up','upper body','cowboy shot','full body','wide shot','medium shot','very wide shot',
+        'from above','from below','from behind','from side','profile','dutch angle','foreshortening','perspective',
+        'dynamic angle','cinematic composition','centered composition','rule of thirds','looking at viewer',
+        'looking back','looking away','looking down','looking up','looking to the side','eye contact','head tilt',
+        'depth of field','bokeh','motion blur','lens flare','chromatic aberration','vignetting',
+        // Expressions & Emotions
+        'smile','gentle smile','light smile','happy','grin','smirk','blush','light blush','embarrassed','shy',
+        'expressionless','serious','melancholic','tears','crying','wink','one eye closed','closed eyes','half-closed eyes',
+        'parted lips','open mouth','surprised','sleepy','yawning','pout','staring','seductive smile',
+        // Poses & Actions
+        'standing','sitting','lying','on back','on side','kneeling','crouching','leaning forward','leaning back',
+        'walking','running','jumping','floating','turning around','arms up','arms behind back','hands clasped',
+        'hand on hip','hand on cheek','finger to mouth','reaching towards viewer','holding hands','hugging',
+        'embrace','carrying','resting chin on hand','crossed legs','hair tucked behind ear','wind','hair blowing',
+        'floating hair','flowing hair','skirt lift','adjusting hair','reading','drinking','holding cup','holding flower',
+        'holding umbrella','playing piano','sleeping',
+        // Lighting & Atmosphere
+        'sunlight','golden hour','sunset','sunrise','morning light','afternoon light','moonlight','starlight',
+        'backlight','rim lighting','volumetric lighting','tyndall effect','dappled sunlight','sunbeams','light rays',
+        'dramatic lighting','soft lighting','cinematic lighting','ambient lighting','warm lighting','cool lighting',
+        'neon lights','candlelight','lantern light','bioluminescence','glowing','sparkle','light particles',
+        'lens reflection','caustics','shadow','long shadows','silhouette','chiaroscuro','bloom','haze','mist','fog',
+        // Weather & Sky
+        'blue sky','cloudy sky','sunset sky','night sky','starry sky','milky way','full moon','crescent moon',
+        'rain','raining','raindrops','wet','puddle','snow','snowing','snowflakes','cherry blossoms','falling petals',
+        'autumn leaves','falling leaves','fireflies','bubbles','feathers',
+        // Scenes & Backgrounds
+        'indoors','outdoors','bedroom','living room','classroom','library','cafe','coffee shop','bakery','balcony',
+        'window','floor-to-ceiling window','curtains','bed','white sheets','couch','wooden floor','rooftop',
+        'cityscape','street','alley','train station','inside train','crosswalk','bridge','beach','ocean','sea',
+        'shore','forest','woods','meadow','flower field','garden','park','lake','river','waterfall','mountain',
+        'shrine','torii','castle','cathedral','stained glass','ruins','fantasy background','simple background',
+        'white background','gradient background','black background','blurred background',
+        // Clothing & Accessories
+        'dress','white dress','black dress','sundress','evening gown','wedding dress','school uniform','sailor uniform',
+        'blazer','shirt','white shirt','oversized shirt','sweater','knit sweater','cardigan','hoodie','jacket',
+        'coat','coat on shoulders','trench coat','cape','cloak','kimono','yukata','hanfu','cheongsam','maid',
+        'suit','formal','casual','pajamas','swimsuit','bikini','skirt','pleated skirt','shorts','jeans',
+        'thighhighs','stockings','pantyhose','socks','boots','high heels','loafers','sneakers','barefoot',
+        'ribbon','hair ribbon','hairpin','hair ornament','flower in hair','glasses','earrings','necklace','choker',
+        'bracelet','ring','gloves','scarf','hat','beret','headphones','umbrella','bag','handbag','backpack',
+        // Visual Style & Quality / NAI Special Tags
+        'masterpiece','best quality','amazing quality','great quality','very aesthetic','aesthetic','absurdres',
+        'highres','detailed background','intricate details','ultra complexity','high complexity','medium complexity',
+        'low complexity','watercolor','oil painting','impasto','cel shading','anime coloring','soft shading',
+        'pastel colors','vibrant colors','muted colors','monochrome','greyscale','limited palette','lineart',
+        'sketch','thick outlines','lineless','retro artstyle','1990s (style)','year 2024','year 2025','year 2026',
+        'no text','signature','fur dataset','background dataset'
+      ];
+
+      const LOCAL_NEG_TAGS = [
+        'lowres','bad quality','worst quality','normal quality','jpeg artifacts','compression artifacts',
+        'artistic error','bad anatomy','bad hands','bad fingers','extra digits','fewer digits','missing fingers',
+        'fused fingers','mutated hands','extra limbs','missing limbs','malformed limbs','deformed','disfigured',
+        'blurry','out of focus','watermark','signature','username','text','logo','error','cropped','cut off',
+        'ugly','duplicate','morbid','mutilated','poorly drawn face','poorly drawn hands','long neck','cross-eyed',
+        'nsfw','nude','explicit','censored','mosaic censoring','bar censor','3d','photorealistic','realistic',
+        'film grain','chromatic aberration','scan artifacts','halftone','dithering','displeasing','very displeasing',
+        'abstract','sketch','unfinished','monochrome','greyscale','comic','4koma','speech bubble','border','frame'
+      ];
+
+      const tagAcCache = new Map();
+      const tagAcBlockedBases = new Set();
+      let tagAcTarget = null;
+      let tagAcItems = [];
+      let tagAcActiveIdx = -1;
+      let tagAcDebounce = null;
+      let tagAcAbort = null;
+
+      if ($('studioAutoCompleteToggle')) {
+        $('studioAutoCompleteToggle').checked = tagAcEnabled;
+        $('studioAutoCompleteToggle').onchange = (e) => {
+          tagAcEnabled = !!e.target.checked;
+          try { localStorage.setItem(TAG_AC_PREF_KEY, tagAcEnabled ? '1' : '0'); } catch (_) {}
+          if (!tagAcEnabled) hideTagAcMenu();
+          showToast(tagAcEnabled ? '已开启词库自动补全' : '已关闭词库自动补全');
+        };
+      }
+
+      function rememberRecentTag(tag) {
+        const clean = String(tag || '').trim();
+        if (!clean) return;
+        tagAcRecent = [clean, ...tagAcRecent.filter(x => x.toLowerCase() !== clean.toLowerCase())].slice(0, 60);
+        try { localStorage.setItem(TAG_AC_RECENT_KEY, JSON.stringify(tagAcRecent)); } catch (_) {}
+      }
+
+      function getUserSavedRecipeTags() {
+        const set = new Set();
+        (studioState.recipeItems || []).forEach(r => {
+          String(r.scenePrompt || '').split(/[,，\n]/).forEach(part => {
+            const cleaned = part.trim().replace(/^[-+]?\d*\.?\d*::|::$/g, '').replace(/^[{[\(]+|[}\]\)]+$/g, '').trim();
+            if (cleaned.length >= 2 && cleaned.length <= 42) set.add(cleaned);
+          });
+        });
+        return Array.from(set);
+      }
+
+      function getCurrentTagSegment(el) {
+        const val = el.value || '';
+        const pos = el.selectionStart ?? val.length;
+        const before = val.slice(0, pos);
+        const sepIdx = Math.max(before.lastIndexOf(','), before.lastIndexOf('，'), before.lastIndexOf('\n'));
+        const segStart = sepIdx + 1;
+        const rawSeg = before.slice(segStart);
+        // Preserve leading spaces or NAI weight/brace syntax like "1.2::" or "{{"
+        const prefixMatch = rawSeg.match(/^(\s*(?:[-+]?\d*\.?\d*::|[{[\(]+)*\s*)/);
+        const prefix = prefixMatch ? prefixMatch[1] : '';
+        const query = rawSeg.slice(prefix.length);
+        const after = val.slice(pos);
+        const nextComma = after.search(/[,，\n]/);
+        const segEnd = nextComma === -1 ? val.length : pos + nextComma;
+        return { segStart, segEnd, prefix, query };
+      }
+
+      function formatTagCount(n) {
+        const num = Number(n);
+        if (!Number.isFinite(num) || num <= 0) return '';
+        if (num >= 10000) return `${(num / 10000).toFixed(num >= 100000 ? 0 : 1)}万`;
+        if (num >= 1000) return `${(num / 1000).toFixed(1)}k`;
+        return String(Math.round(num));
+      }
+
+      function getLocalTagMatches(query, isNegative) {
+        const q = query.trim().toLowerCase();
+        if (q.length < 2) return [];
+        const results = [];
+        const seen = new Set();
+        const pushMatch = (tag, meta, scoreBoost) => {
+          const low = tag.toLowerCase();
+          if (seen.has(low)) return;
+          const idx = low.indexOf(q);
+          if (idx < 0) return;
+          seen.add(low);
+          const score = scoreBoost + (idx === 0 ? 100 : (low.includes(' ' + q) ? 50 : 10)) - Math.min(30, tag.length * 0.3);
+          results.push({ tag, meta, score });
+        };
+
+        tagAcRecent.forEach(t => pushMatch(t, '最近', 40));
+        if (!isNegative) {
+          getUserSavedRecipeTags().forEach(t => pushMatch(t, '我的', 20));
+          LOCAL_POS_TAGS.forEach(t => pushMatch(t, '常用', 10));
+        } else {
+          LOCAL_NEG_TAGS.forEach(t => pushMatch(t, '负向', 25));
+          LOCAL_POS_TAGS.forEach(t => pushMatch(t, '常用', 5));
+        }
+        return results.sort((a, b) => b.score - a.score).slice(0, 12);
+      }
+
+      async function fetchOnlineTagSuggestions(query) {
+        const q = query.trim();
+        if (q.length < 2) return null;
+        const prof = getActiveProfile();
+        const base = (prof && prof.baseUrl ? prof.baseUrl : '').trim().replace(/\/+$/, '');
+        if (!base || tagAcBlockedBases.has(base)) return null;
+
+        const model = getEffectiveModel() || 'nai-diffusion-4-5-full';
+        const cacheKey = `${base}|${model}|${q.toLowerCase()}`;
+        if (tagAcCache.has(cacheKey)) return tagAcCache.get(cacheKey);
+
+        if (tagAcAbort) tagAcAbort.abort();
+        tagAcAbort = new AbortController();
+        const url = `${base}/ai/generate-image/suggest-tags?model=${encodeURIComponent(model)}&prompt=${encodeURIComponent(q)}`;
+        const headers = { 'Accept': 'application/json' };
+        if (prof && prof.apiKey) headers['Authorization'] = `Bearer ${prof.apiKey.trim()}`;
+
+        try {
+          const timer = setTimeout(() => { if (tagAcAbort) tagAcAbort.abort(); }, 3500);
+          const res = await fetch(url, { method: 'GET', headers, signal: tagAcAbort.signal });
+          clearTimeout(timer);
+          if (!res.ok) {
+            if (res.status === 404 || res.status === 405 || res.status === 501) tagAcBlockedBases.add(base);
+            return null;
+          }
+          const data = await res.json();
+          const rawList = Array.isArray(data && data.tags) ? data.tags : [];
+          const mapped = rawList
+            .map(item => ({
+              tag: String(item.tag || '').trim(),
+              meta: formatTagCount(item.count) || (item.confidence != null ? `${Math.round(Number(item.confidence) * 100)}%` : 'NAI'),
+              isOnline: true
+            }))
+            .filter(x => x.tag);
+          if (tagAcCache.size > 120) tagAcCache.clear();
+          tagAcCache.set(cacheKey, mapped);
+          return mapped;
+        } catch (err) {
+          if (err && err.name !== 'AbortError') {
+            // Network/CORS failure on this relay -> silently fall back to local dictionary
+            tagAcBlockedBases.add(base);
+          }
+          return null;
+        }
+      }
+
+      function positionTagAcMenu(el) {
+        const menu = $('tagAcMenu');
+        if (!menu || !el) return;
+        const rect = el.getBoundingClientRect();
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const w = Math.min(vw - 24, Math.max(240, rect.width));
+        const left = Math.max(12, Math.min(rect.left, vw - w - 12));
+        menu.style.width = `${w}px`;
+        menu.style.left = `${left}px`;
+        const spaceBelow = vh - rect.bottom - 12;
+        if (spaceBelow >= 170 || spaceBelow >= rect.top - 12) {
+          menu.style.top = `${Math.min(vh - 60, rect.bottom + 6)}px`;
+          menu.style.bottom = 'auto';
+          menu.style.maxHeight = `${Math.min(240, Math.max(130, spaceBelow))}px`;
+        } else {
+          menu.style.top = 'auto';
+          menu.style.bottom = `${vh - rect.top + 6}px`;
+          menu.style.maxHeight = `${Math.min(240, Math.max(130, rect.top - 18))}px`;
+        }
+      }
+
+      function hideTagAcMenu() {
+        const menu = $('tagAcMenu');
+        if (menu) menu.classList.add('hidden');
+        tagAcItems = [];
+        tagAcActiveIdx = -1;
+      }
+
+      function applyTagAcSelection(tag) {
+        const el = tagAcTarget;
+        if (!el || !tag) return;
+        const seg = getCurrentTagSegment(el);
+        const val = el.value || '';
+        const before = val.slice(0, seg.segStart);
+        const after = val.slice(seg.segEnd);
+        const sepSpace = (before.length > 0 && !/[\s\n]$/.test(before) && !seg.prefix.startsWith(' ')) ? ' ' : '';
+        const needsTrailingComma = !/^\s*[,，]/.test(after);
+        const inserted = `${sepSpace}${seg.prefix}${tag}${needsTrailingComma ? ', ' : ''}`;
+        el.value = before + inserted + after;
+        const newPos = before.length + inserted.length;
+        el.focus();
+        try { el.setSelectionRange(newPos, newPos); } catch (_) {}
+        rememberRecentTag(tag);
+        saveStudioStorage();
+        hideTagAcMenu();
+      }
+
+      function renderTagAcMenu(items, sourceLabel) {
+        const menu = $('tagAcMenu');
+        const list = $('tagAcList');
+        if (!menu || !list || !tagAcTarget) return;
+        if (!items || !items.length) {
+          hideTagAcMenu();
+          return;
+        }
+        tagAcItems = items;
+        tagAcActiveIdx = -1;
+        if ($('tagAcSourceLabel')) $('tagAcSourceLabel').textContent = sourceLabel;
+        list.innerHTML = '';
+        items.forEach((it, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.acIdx = String(idx);
+          btn.className = 'w-full px-3 py-2 text-left flex items-center justify-between gap-2 text-xs hover:bg-zinc-500/10 transition';
+          btn.innerHTML = `<span class="flex items-center gap-2 min-w-0"><span class="w-1.5 h-1.5 rounded-full ${it.isOnline ? 'bg-emerald-500/80' : 'bg-zinc-400/70'} shrink-0"></span><span class="truncate ui-text-primary font-medium"></span></span><span class="text-[10px] ui-text-muted shrink-0"></span>`;
+          btn.querySelector('.truncate').textContent = it.tag;
+          btn.querySelector('.text-\\[10px\\]').textContent = it.meta || '';
+          btn.addEventListener('mousedown', (e) => { e.preventDefault(); applyTagAcSelection(it.tag); });
+          btn.addEventListener('touchstart', (e) => { e.preventDefault(); applyTagAcSelection(it.tag); }, { passive: false });
+          list.appendChild(btn);
+        });
+        positionTagAcMenu(tagAcTarget);
+        menu.classList.remove('hidden');
+      }
+
+      function highlightTagAcItem(idx) {
+        const list = $('tagAcList');
+        if (!list) return;
+        tagAcActiveIdx = idx;
+        Array.from(list.children).forEach((el, i) => {
+          el.classList.toggle('bg-zinc-500/15', i === idx);
+          if (i === idx) el.scrollIntoView({ block: 'nearest' });
+        });
+      }
+
+      function attachTagAutocomplete(el, isNegative) {
+        if (!el) return;
+        const trigger = () => {
+          if (!tagAcEnabled) { hideTagAcMenu(); return; }
+          tagAcTarget = el;
+          const seg = getCurrentTagSegment(el);
+          const q = seg.query.trim();
+          if (q.length < 2) { hideTagAcMenu(); return; }
+
+          const localMatches = getLocalTagMatches(q, isNegative);
+          if (localMatches.length) {
+            renderTagAcMenu(localMatches, '高频词库建议');
+          } else {
+            hideTagAcMenu();
+          }
+
+          if (tagAcDebounce) clearTimeout(tagAcDebounce);
+          tagAcDebounce = setTimeout(async () => {
+            if (tagAcTarget !== el || !tagAcEnabled) return;
+            const latestSeg = getCurrentTagSegment(el);
+            if (latestSeg.query.trim().toLowerCase() !== q.toLowerCase()) return;
+            const online = await fetchOnlineTagSuggestions(q);
+            if (tagAcTarget !== el || !tagAcEnabled) return;
+            if (online && online.length) {
+              // Merge online results with any top recent exact match
+              const merged = [];
+              const seen = new Set();
+              tagAcRecent.forEach(rt => {
+                if (rt.toLowerCase().startsWith(q.toLowerCase()) && !seen.has(rt.toLowerCase())) {
+                  seen.add(rt.toLowerCase());
+                  merged.push({ tag: rt, meta: '最近', isOnline: false });
+                }
+              });
+              online.forEach(o => {
+                const low = o.tag.toLowerCase();
+                if (!seen.has(low)) { seen.add(low); merged.push(o); }
+              });
+              renderTagAcMenu(merged.slice(0, 12), 'NovelAI 在线建议');
+            }
+          }, 220);
+        };
+
+        el.addEventListener('input', trigger);
+        el.addEventListener('keydown', (e) => {
+          const menu = $('tagAcMenu');
+          if (!menu || menu.classList.contains('hidden') || !tagAcItems.length) return;
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            highlightTagAcItem((tagAcActiveIdx + 1) % tagAcItems.length);
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            highlightTagAcItem((tagAcActiveIdx - 1 + tagAcItems.length) % tagAcItems.length);
+          } else if ((e.key === 'Enter' || e.key === 'Tab') && tagAcActiveIdx >= 0) {
+            e.preventDefault();
+            applyTagAcSelection(tagAcItems[tagAcActiveIdx].tag);
+          } else if (e.key === 'Escape') {
+            hideTagAcMenu();
+          }
+        });
+        el.addEventListener('blur', () => {
+          setTimeout(() => {
+            if (document.activeElement !== el) hideTagAcMenu();
+          }, 160);
+        });
+      }
+
+      if ($('btnTagAcClose')) $('btnTagAcClose').onclick = hideTagAcMenu;
+      window.addEventListener('resize', () => {
+        const menu = $('tagAcMenu');
+        if (menu && !menu.classList.contains('hidden') && tagAcTarget) positionTagAcMenu(tagAcTarget);
+      });
+      attachTagAutocomplete($('studioPrompt'), false);
+      attachTagAutocomplete($('studioUc'), true);
+
       // Boot Studio
       loadStudioStorage();
+      syncStudioTextUI();
       renderConnectionUI();
       renderArtistPresets();
       renderCharCards();
@@ -10210,5 +10714,15 @@
       });
     }
   </script>
+
+  <!-- Floating Tag Autocomplete Menu (NovelAI Online + Local High-Freq Fallback) -->
+  <div id="tagAcMenu" class="hidden fixed z-[80] ui-panel shadow-xl border ui-divider rounded-xl overflow-hidden flex flex-col" style="max-height: 240px; min-width: 220px;">
+    <div class="px-3 py-1.5 border-b ui-divider flex items-center justify-between gap-2 text-[10px] ui-text-muted shrink-0">
+      <span id="tagAcSourceLabel">高频词库建议</span>
+      <button id="btnTagAcClose" type="button" class="px-1.5 py-0.5 rounded hover:opacity-100 opacity-70 text-[11px] leading-none" title="关闭建议">×</button>
+    </div>
+    <div id="tagAcList" class="overflow-y-auto custom-scroll py-1 flex flex-col"></div>
+  </div>
+
 </body>
 </html>
