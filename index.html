@@ -5725,13 +5725,16 @@
       const IDB_NAME = 'NAI_Private_Studio_Gallery_DB';
       const IDB_STORE = 'images';
       const IDB_RECIPE_STORE = 'recipes';
+      const IDB_ASSETS_STORE = 'assets';
       let idbPromise = null;
+      let assetsHydratedFromIdb = false;
+      let idbAssetsAvailable = false;
 
       function openGalleryDB() {
         if (idbPromise) return idbPromise;
         idbPromise = new Promise((resolve) => {
           try {
-            const req = indexedDB.open(IDB_NAME, 2);
+            const req = indexedDB.open(IDB_NAME, 3);
             req.onupgradeneeded = (e) => {
               const db = e.target.result;
               if (!db.objectStoreNames.contains(IDB_STORE)) {
@@ -5740,12 +5743,49 @@
               if (!db.objectStoreNames.contains(IDB_RECIPE_STORE)) {
                 db.createObjectStore(IDB_RECIPE_STORE, { keyPath: 'id' });
               }
+              if (!db.objectStoreNames.contains(IDB_ASSETS_STORE)) {
+                db.createObjectStore(IDB_ASSETS_STORE, { keyPath: 'key' });
+              }
             };
             req.onsuccess = (e) => resolve(e.target.result);
             req.onerror = () => resolve(null);
           } catch (e) { resolve(null); }
         });
         return idbPromise;
+      }
+
+      async function idbLoadAssets() {
+        const db = await openGalleryDB();
+        if (!db || !db.objectStoreNames.contains(IDB_ASSETS_STORE)) return null;
+        idbAssetsAvailable = true;
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction(IDB_ASSETS_STORE, 'readonly');
+            const req = tx.objectStore(IDB_ASSETS_STORE).get('library_assets_v1');
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => resolve(null);
+          } catch (_) { resolve(null); }
+        });
+      }
+
+      async function idbSaveAssets(assets) {
+        const db = await openGalleryDB();
+        if (!db || !db.objectStoreNames.contains(IDB_ASSETS_STORE)) return false;
+        idbAssetsAvailable = true;
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction(IDB_ASSETS_STORE, 'readwrite');
+            tx.objectStore(IDB_ASSETS_STORE).put({
+              key: 'library_assets_v1',
+              artistPresets: assets.artistPresets || [],
+              charCards: assets.charCards || [],
+              vibeGroups: assets.vibeGroups || [],
+              updatedAt: Date.now()
+            });
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          } catch (_) { resolve(false); }
+        });
       }
 
       async function idbLoadRecipes() {
@@ -5910,13 +5950,11 @@
           const payload = {
             profiles: studioState.profiles,
             activeProfileId: studioState.activeProfileId,
-            artistPresets: studioState.artistPresets,
             activeArtistIds: studioState.activeArtistIds,
-            charCards: studioState.charCards,
             activeCharIds: studioState.activeCharIds,
             charCoords: studioState.charCoords,
-            vibeGroups: studioState.vibeGroups,
             recipeTags: studioState.recipeTags,
+            assetsInIdb: idbAssetsAvailable,
             draft: {
               model: $('studioModel').value,
               customModel: $('studioCustomModel').value,
@@ -5936,8 +5974,24 @@
               autoSend: $('studioAutoSendProtect').checked
             }
           };
+          // Only store heavy asset library in localStorage if IndexedDB is unavailable
+          if (!idbAssetsAvailable) {
+            payload.artistPresets = studioState.artistPresets;
+            payload.charCards = studioState.charCards;
+            payload.vibeGroups = studioState.vibeGroups;
+          }
           localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
         } catch (e) {}
+
+        if (assetsHydratedFromIdb && idbAssetsAvailable) {
+          idbSaveAssets({
+            artistPresets: studioState.artistPresets,
+            charCards: studioState.charCards,
+            vibeGroups: studioState.vibeGroups
+          }).then(() => {
+            if (typeof updateStorageDashboard === 'function') updateStorageDashboard();
+          });
+        }
       }
 
       // ---- Workspace Switcher ----
@@ -8116,8 +8170,12 @@
         } catch (_) {}
 
         try {
+          const assetBytes = idbAssetsAvailable
+            ? (JSON.stringify(studioState.artistPresets).length + JSON.stringify(studioState.charCards).length + JSON.stringify(studioState.vibeGroups).length)
+            : 0;
           const galBytes = studioState.galleryItems.reduce((s, x) => s + (x.sizeBytes || 0), 0)
-            + studioState.recipeItems.reduce((s, x) => s + (x.sizeBytes || 0), 0);
+            + studioState.recipeItems.reduce((s, x) => s + (x.sizeBytes || 0), 0)
+            + assetBytes;
           const galMB = galBytes / (1024 * 1024);
           if (navigator.storage && navigator.storage.estimate) {
             const est = await navigator.storage.estimate();
@@ -9328,9 +9386,32 @@
       renderStudioStage();
       renderStudioHistory();
       renderLibraryPage();
-      Promise.all([idbLoadAll(), idbLoadRecipes()]).then(([items, recipes]) => {
+      Promise.all([idbLoadAll(), idbLoadRecipes(), idbLoadAssets()]).then(async ([items, recipes, savedAssets]) => {
         studioState.galleryItems = items;
         studioState.recipeItems = recipes;
+        if (savedAssets) {
+          if (Array.isArray(savedAssets.artistPresets)) studioState.artistPresets = savedAssets.artistPresets;
+          if (Array.isArray(savedAssets.charCards)) studioState.charCards = savedAssets.charCards;
+          if (Array.isArray(savedAssets.vibeGroups)) studioState.vibeGroups = savedAssets.vibeGroups;
+          assetsHydratedFromIdb = true;
+          // Ensure legacy heavy fields are trimmed from localStorage
+          saveStudioStorage();
+        } else if (idbAssetsAvailable) {
+          // One-time seamless migration from localStorage -> IndexedDB
+          const migrated = await idbSaveAssets({
+            artistPresets: studioState.artistPresets,
+            charCards: studioState.charCards,
+            vibeGroups: studioState.vibeGroups
+          });
+          assetsHydratedFromIdb = true;
+          if (migrated) saveStudioStorage();
+        } else {
+          assetsHydratedFromIdb = true;
+        }
+        renderArtistPresets();
+        renderCharCards();
+        renderVibeUI();
+        renderLibraryPage();
         renderGalleryPage();
       });
 
