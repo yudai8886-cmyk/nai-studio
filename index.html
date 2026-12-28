@@ -1702,6 +1702,13 @@
                 <button id="btnStitchSelectAll" type="button" class="ui-btn px-2 py-0.5 rounded-md text-[11px] font-medium">全选</button>
                 <button id="btnStitchInvert" type="button" class="ui-btn px-2 py-0.5 rounded-md text-[11px] font-medium">反选</button>
               </div>
+              <label class="inline-flex items-center gap-1.5 text-[11px] ui-text-secondary cursor-pointer select-none px-1" title="开启后，导出或打开存相册弹窗后会自动清空图片队列">
+                <span>导出后清空</span>
+                <span class="ui-switch">
+                  <input id="protectAutoClearToggle" type="checkbox" />
+                  <span class="ui-switch-track"></span>
+                </span>
+              </label>
               <button id="btnClearQueue" type="button" class="ui-btn px-2 py-0.5 rounded-md text-[11px] font-medium" style="color: var(--danger-text);">清空</button>
             </div>
           </div>
@@ -5252,6 +5259,23 @@
       return out;
     }
 
+    const AUTO_CLEAR_QUEUE_KEY = 'nai_protect_auto_clear_v1';
+    function clearProtectQueue(silent = false) {
+      state.images = [];
+      state.currentIndex = -1;
+      renderThumbnails();
+      renderStitchOrderList();
+      renderPreview();
+      if (!silent) showToast('已清空图片队列');
+    }
+    function maybeAutoClearQueueAfterExport() {
+      const el = $('protectAutoClearToggle');
+      if (el && el.checked && state.images.length) {
+        clearProtectQueue(true);
+        showToast('已导出并自动清空图片队列');
+      }
+    }
+
     async function openAlbumModal() {
       const blobs = await generateExportBlobs();
       if (!blobs.length) return;
@@ -5273,15 +5297,18 @@
         grid.appendChild(card);
       });
       $('albumModal').classList.remove('hidden');
+      maybeAutoClearQueueAfterExport();
     }
 
     async function shareViaSystem() {
+      const generatedNow = !state.generatedBlobs.length;
       const blobs = state.generatedBlobs.length ? state.generatedBlobs : await generateExportBlobs();
       if (!blobs.length) return;
       const files = blobs.map(b => new File([b.blob], b.name, { type: b.blob.type }));
       if (navigator.canShare && navigator.canShare({ files })) {
         try {
           await navigator.share({ files, title: 'NAI 护图工坊成品' });
+          if (generatedNow) maybeAutoClearQueueAfterExport();
         } catch (_) {}
       } else {
         showToast('当前浏览器不支持系统分享，已为你打开相册墙');
@@ -5289,8 +5316,8 @@
       }
     }
 
-    async function downloadAllFiles() {
-      const blobs = await generateExportBlobs();
+    async function downloadAllFiles(useCached = false) {
+      const blobs = (useCached && state.generatedBlobs.length) ? state.generatedBlobs : await generateExportBlobs();
       if (!blobs.length) return;
       blobs.forEach((b, i) => {
         setTimeout(() => {
@@ -5300,6 +5327,14 @@
           a.click();
         }, i * 180);
       });
+      if (!useCached) {
+        const autoEl = $('protectAutoClearToggle');
+        if (autoEl && autoEl.checked && state.images.length) {
+          clearProtectQueue(true);
+          showToast(`已开始下载 ${blobs.length} 张成品，并自动清空队列`);
+          return;
+        }
+      }
       showToast(`已开始下载 ${blobs.length} 张成品`);
     }
 
@@ -5360,14 +5395,16 @@
 
     $('btnStitchSelectAll').onclick = () => { state.images.forEach(i => i.selected = true); renderThumbnails(); renderStitchOrderList(); renderPreview(); };
     $('btnStitchInvert').onclick = () => { state.images.forEach(i => i.selected = !i.selected); renderThumbnails(); renderStitchOrderList(); renderPreview(); };
-    $('btnClearQueue').onclick = () => {
-      state.images = [];
-      state.currentIndex = -1;
-      renderThumbnails();
-      renderStitchOrderList();
-      renderPreview();
-      showToast('已清空图片队列');
-    };
+    $('btnClearQueue').onclick = () => clearProtectQueue(false);
+    if ($('protectAutoClearToggle')) {
+      try {
+        $('protectAutoClearToggle').checked = localStorage.getItem(AUTO_CLEAR_QUEUE_KEY) === '1';
+      } catch (_) {}
+      $('protectAutoClearToggle').addEventListener('change', (e) => {
+        try { localStorage.setItem(AUTO_CLEAR_QUEUE_KEY, e.target.checked ? '1' : '0'); } catch (_) {}
+        showToast(e.target.checked ? '已开启：导出后自动清空队列' : '已关闭：导出后保留队列图片');
+      });
+    }
 
     // Compare & Seed
     const cmpBtn = $('btnCompareHold');
@@ -5797,8 +5834,8 @@
     $('btnCloseModal').onclick = () => $('albumModal').classList.add('hidden');
     $('btnMobileShareAll').onclick = shareViaSystem;
     $('btnModalSystemShare').onclick = shareViaSystem;
-    $('btnDownloadAllFiles').onclick = downloadAllFiles;
-    $('btnModalDownloadAll').onclick = downloadAllFiles;
+    $('btnDownloadAllFiles').onclick = () => downloadAllFiles(false);
+    $('btnModalDownloadAll').onclick = () => downloadAllFiles(true);
 
     updateEmptyState();
 
