@@ -1214,11 +1214,27 @@
         <h2 class="text-sm sm:text-base font-semibold ui-text-primary">素材库</h2>
         <p class="text-[11px] ui-text-muted mt-0.5">可视化管理你的画师串、角色预设、Vibe 组与画面提示词；点「启用」或「插入生图」即可直接开跑。</p>
       </div>
-      <div class="mode-pill-group flex-wrap">
-        <button id="btnLibTabArtist" type="button" class="mode-pill-btn active">画师串 <span id="libCountArtist" class="text-[10px] opacity-70 ml-0.5"></span></button>
-        <button id="btnLibTabChar" type="button" class="mode-pill-btn">角色预设 <span id="libCountChar" class="text-[10px] opacity-70 ml-0.5"></span></button>
-        <button id="btnLibTabVibe" type="button" class="mode-pill-btn">Vibe 组 <span id="libCountVibe" class="text-[10px] opacity-70 ml-0.5"></span></button>
-        <button id="btnLibTabRecipe" type="button" class="mode-pill-btn">画面提示词 <span id="libCountRecipe" class="text-[10px] opacity-70 ml-0.5"></span></button>
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="mode-pill-group flex-wrap">
+          <button id="btnLibTabArtist" type="button" class="mode-pill-btn active">画师串 <span id="libCountArtist" class="text-[10px] opacity-70 ml-0.5"></span></button>
+          <button id="btnLibTabChar" type="button" class="mode-pill-btn">角色预设 <span id="libCountChar" class="text-[10px] opacity-70 ml-0.5"></span></button>
+          <button id="btnLibTabVibe" type="button" class="mode-pill-btn">Vibe 组 <span id="libCountVibe" class="text-[10px] opacity-70 ml-0.5"></span></button>
+          <button id="btnLibTabRecipe" type="button" class="mode-pill-btn">画面提示词 <span id="libCountRecipe" class="text-[10px] opacity-70 ml-0.5"></span></button>
+        </div>
+        <div id="libViewModeGroup" class="mode-pill-group shrink-0" title="切换素材库排列方式">
+          <button type="button" data-lib-view="2col" class="lib-view-btn mode-pill-btn active inline-flex items-center gap-1">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg>
+            <span>2列</span>
+          </button>
+          <button type="button" data-lib-view="4col" class="lib-view-btn mode-pill-btn inline-flex items-center gap-1">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="4" height="4" rx="1"/><rect x="10" y="3" width="4" height="4" rx="1"/><rect x="17" y="3" width="4" height="4" rx="1"/><rect x="3" y="10" width="4" height="4" rx="1"/><rect x="10" y="10" width="4" height="4" rx="1"/><rect x="17" y="10" width="4" height="4" rx="1"/><rect x="3" y="17" width="4" height="4" rx="1"/><rect x="10" y="17" width="4" height="4" rx="1"/><rect x="17" y="17" width="4" height="4" rx="1"/></svg>
+            <span>4列</span>
+          </button>
+          <button type="button" data-lib-view="capsule" class="lib-view-btn mode-pill-btn inline-flex items-center gap-1">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="5" rx="2.5"/><rect x="3" y="14" width="12" height="5" rx="2.5"/></svg>
+            <span>胶囊</span>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -1277,6 +1293,20 @@
             <span id="gallerySizeBadge" class="text-[11px] ui-text-muted">0 MB</span>
           </div>
           <p class="text-[11px] ui-text-muted mt-0.5">原图可随时存相册，点开大图可「存提示词」归档到素材库；旧图可先提取配方再一键瘦身省空间。</p>
+        </div>
+        <div id="galleryViewModeGroup" class="mode-pill-group shrink-0" title="切换图库排列方式">
+          <button type="button" data-gallery-view="2col" class="gallery-view-btn mode-pill-btn active inline-flex items-center gap-1">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg>
+            <span>2列</span>
+          </button>
+          <button type="button" data-gallery-view="4col" class="gallery-view-btn mode-pill-btn inline-flex items-center gap-1">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="4" height="4" rx="1"/><rect x="10" y="3" width="4" height="4" rx="1"/><rect x="17" y="3" width="4" height="4" rx="1"/><rect x="3" y="10" width="4" height="4" rx="1"/><rect x="10" y="10" width="4" height="4" rx="1"/><rect x="17" y="10" width="4" height="4" rx="1"/><rect x="3" y="17" width="4" height="4" rx="1"/><rect x="10" y="17" width="4" height="4" rx="1"/><rect x="17" y="17" width="4" height="4" rx="1"/></svg>
+            <span>4列</span>
+          </button>
+          <button type="button" data-gallery-view="capsule" class="gallery-view-btn mode-pill-btn inline-flex items-center gap-1">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="5" rx="2.5"/><rect x="3" y="14" width="12" height="5" rx="2.5"/></svg>
+            <span>胶囊</span>
+          </button>
         </div>
       </div>
 
@@ -5728,6 +5758,8 @@
         artistPresets: JSON.parse(JSON.stringify(defaultArtists)),
         activeArtistIds: [],
         textLang: 'zh',
+        libraryViewMode: '2col',
+        galleryViewMode: '2col',
         charCards: JSON.parse(JSON.stringify(defaultChars)),
         activeCharIds: [],
         charCoords: {}, // { charId: { x: 0.5, y: 0.5 } }
@@ -5978,6 +6010,8 @@
             if (d.textEnabled != null && $('studioTextToggle')) $('studioTextToggle').checked = !!d.textEnabled;
             if (d.textLang && ['zh', 'en', 'ja'].includes(d.textLang)) studioState.textLang = d.textLang;
             if (typeof d.textContent === 'string' && $('studioTextContent')) $('studioTextContent').value = d.textContent;
+            if (['2col', '4col', 'capsule'].includes(d.libraryViewMode)) studioState.libraryViewMode = d.libraryViewMode;
+            if (['2col', '4col', 'capsule'].includes(d.galleryViewMode)) studioState.galleryViewMode = d.galleryViewMode;
           }
         } catch (e) {}
       }
@@ -6011,7 +6045,9 @@
               autoSend: $('studioAutoSendProtect').checked,
               textEnabled: $('studioTextToggle') ? $('studioTextToggle').checked : false,
               textLang: studioState.textLang || 'zh',
-              textContent: $('studioTextContent') ? $('studioTextContent').value : ''
+              textContent: $('studioTextContent') ? $('studioTextContent').value : '',
+              libraryViewMode: studioState.libraryViewMode || '2col',
+              galleryViewMode: studioState.galleryViewMode || '2col'
             }
           };
           // Only store heavy asset library in localStorage if IndexedDB is unavailable
@@ -8457,17 +8493,73 @@
           ? allItems
           : allItems.filter(r => Array.isArray(r.tags) && r.tags.includes(studioState.activeRecipeTag));
 
+        const mode = studioState.libraryViewMode || '2col';
+        grid.className = mode === '4col'
+          ? 'grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-1.5'
+          : (mode === 'capsule' ? 'flex flex-wrap gap-2' : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3');
         grid.innerHTML = '';
         if (!allItems.length) {
-          grid.innerHTML = '<div class="col-span-full ui-panel p-8 text-center text-xs ui-text-muted">还没有保存画面提示词～点右上角「+ 手动新建提示词」，或者去「图库」点开任意一张图再点「存提示词」。</div>';
+          grid.innerHTML = '<div class="w-full col-span-full ui-panel p-8 text-center text-xs ui-text-muted">还没有保存画面提示词～点右上角「+ 手动新建提示词」，或者去「图库」点开任意一张图再点「存提示词」。</div>';
           return;
         }
         if (!items.length) {
-          grid.innerHTML = `<div class="col-span-full ui-panel p-8 text-center text-xs ui-text-muted">「${studioState.activeRecipeTag}」标签下还没有提示词～编辑任意提示词即可勾选打标。</div>`;
+          grid.innerHTML = `<div class="w-full col-span-full ui-panel p-8 text-center text-xs ui-text-muted">「${studioState.activeRecipeTag}」标签下还没有提示词～编辑任意提示词即可勾选打标。</div>`;
           return;
         }
         items.forEach((rec) => {
           const origIdx = allItems.indexOf(rec);
+          if (mode === '4col') {
+            const card = document.createElement('div');
+            card.className = 'ui-panel overflow-hidden relative aspect-[3/4] checkerboard cursor-pointer group';
+            if (rec.thumb) {
+              const im = document.createElement('img');
+              im.src = rec.thumb;
+              im.loading = 'lazy';
+              im.className = 'w-full h-full object-cover';
+              card.appendChild(im);
+            } else {
+              card.innerHTML = '<div class="w-full h-full flex items-center justify-center p-1 text-[10px] ui-text-muted text-center">纯文字</div>';
+            }
+            const ov = document.createElement('div');
+            ov.className = 'absolute inset-x-0 bottom-0 px-1.5 py-1 bg-gradient-to-t from-black/75 via-black/35 to-transparent';
+            const t = document.createElement('div');
+            t.className = 'text-[10px] font-medium text-white truncate leading-tight';
+            t.textContent = rec.name || '未命名';
+            ov.appendChild(t);
+            card.appendChild(ov);
+            card.onclick = () => openGalleryLightbox(origIdx >= 0 ? origIdx : 0, 'recipes');
+            grid.appendChild(card);
+            return;
+          }
+          if (mode === 'capsule') {
+            const cap = document.createElement('div');
+            cap.className = 'ui-panel rounded-full pl-1.5 pr-1.5 py-1 inline-flex items-center gap-1.5 max-w-full cursor-pointer transition hover:opacity-90';
+            if (rec.thumb) {
+              const im = document.createElement('img');
+              im.src = rec.thumb;
+              im.loading = 'lazy';
+              im.className = 'w-7 h-7 rounded-full object-cover shrink-0 checkerboard';
+              cap.appendChild(im);
+            } else {
+              const ph = document.createElement('span');
+              ph.className = 'w-7 h-7 rounded-full ui-subcard flex items-center justify-center text-[10px] ui-text-muted shrink-0';
+              ph.textContent = '词';
+              cap.appendChild(ph);
+            }
+            const lbl = document.createElement('span');
+            lbl.className = 'text-xs font-medium ui-text-primary max-w-[110px] sm:max-w-[160px] truncate';
+            lbl.textContent = rec.name || '未命名提示词';
+            cap.appendChild(lbl);
+            const useBtn = document.createElement('button');
+            useBtn.type = 'button';
+            useBtn.className = 'ui-btn-primary px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0';
+            useBtn.textContent = '插入';
+            useBtn.onclick = (ev) => { ev.stopPropagation(); applyRecipeToStudio(rec); };
+            cap.appendChild(useBtn);
+            cap.onclick = () => openGalleryLightbox(origIdx >= 0 ? origIdx : 0, 'recipes');
+            grid.appendChild(cap);
+            return;
+          }
           const card = document.createElement('div');
           card.className = 'ui-panel overflow-hidden flex flex-col';
 
@@ -8576,13 +8668,84 @@
         updateStorageDashboard();
 
         const grid = $('galleryGrid');
+        const gMode = studioState.galleryViewMode || '2col';
+        grid.className = gMode === '4col'
+          ? 'grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-1.5'
+          : (gMode === 'capsule' ? 'flex flex-wrap gap-2' : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3');
         grid.innerHTML = '';
         if (!items.length) {
-          grid.innerHTML = '<div class="col-span-full ui-panel p-8 text-center text-xs ui-text-muted">图库还是空的～去「生图」页生成图片，或者点右上角「+ 从相册存入图库」都会保存在这里。</div>';
+          grid.innerHTML = '<div class="w-full col-span-full ui-panel p-8 text-center text-xs ui-text-muted">图库还是空的～去「生图」页生成图片，或者点右上角「+ 从相册存入图库」都会保存在这里。</div>';
           return;
         }
         items.forEach((item, idx) => {
           const isSel = studioState.gallerySelectedIds.has(item.id);
+          if (gMode === '4col') {
+            const card = document.createElement('div');
+            card.className = `ui-panel overflow-hidden relative aspect-[3/4] checkerboard cursor-pointer transition ${isSel ? 'ring-2 ring-zinc-900 dark:ring-zinc-100' : ''}`;
+            const img = document.createElement('img');
+            img.src = item.dataUrl;
+            img.loading = 'lazy';
+            img.className = 'w-full h-full object-cover';
+            card.appendChild(img);
+            const chkBtn = document.createElement('button');
+            chkBtn.type = 'button';
+            chkBtn.setAttribute('aria-label', isSel ? '取消勾选' : '勾选此图');
+            chkBtn.className = 'absolute top-0 left-0 p-1.5 z-10 flex items-center justify-center';
+            const chk = document.createElement('span');
+            chk.className = `w-4 h-4 rounded flex items-center justify-center text-[10px] font-bold border transition ${isSel ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-white dark:text-zinc-900' : 'bg-black/40 text-white border-white/75'}`;
+            chk.textContent = isSel ? '✓' : '';
+            chkBtn.appendChild(chk);
+            chkBtn.onclick = (ev) => {
+              ev.stopPropagation();
+              if (isSel) studioState.gallerySelectedIds.delete(item.id);
+              else studioState.gallerySelectedIds.add(item.id);
+              renderGalleryPage();
+            };
+            card.appendChild(chkBtn);
+            if (item.slimmed) {
+              const sb = document.createElement('span');
+              sb.className = 'absolute bottom-1 right-1 px-1 py-0.5 rounded text-[8px] font-medium bg-black/55 text-white leading-none';
+              sb.textContent = '瘦';
+              card.appendChild(sb);
+            }
+            card.onclick = () => openGalleryLightbox(idx, 'all');
+            grid.appendChild(card);
+            return;
+          }
+          if (gMode === 'capsule') {
+            const cap = document.createElement('div');
+            cap.className = `ui-panel rounded-full pl-1.5 pr-2.5 py-1 inline-flex items-center gap-1.5 max-w-[48%] sm:max-w-[230px] cursor-pointer transition ${isSel ? 'ring-2 ring-zinc-900 dark:ring-zinc-100' : ''}`;
+            const chkBtn = document.createElement('button');
+            chkBtn.type = 'button';
+            chkBtn.setAttribute('aria-label', isSel ? '取消勾选' : '勾选此图');
+            chkBtn.className = `w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold border shrink-0 transition ${isSel ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-white dark:text-zinc-900' : 'border-zinc-400/70 ui-text-muted'}`;
+            chkBtn.textContent = isSel ? '✓' : '';
+            chkBtn.onclick = (ev) => {
+              ev.stopPropagation();
+              if (isSel) studioState.gallerySelectedIds.delete(item.id);
+              else studioState.gallerySelectedIds.add(item.id);
+              renderGalleryPage();
+            };
+            cap.appendChild(chkBtn);
+            const img = document.createElement('img');
+            img.src = item.dataUrl;
+            img.loading = 'lazy';
+            img.className = 'w-7 h-7 rounded-full object-cover shrink-0 checkerboard';
+            cap.appendChild(img);
+            const lbl = document.createElement('span');
+            lbl.className = 'text-[11px] font-medium ui-text-primary truncate';
+            lbl.textContent = item.seed ? String(item.seed) : (item.name || '图片');
+            cap.appendChild(lbl);
+            if (item.slimmed) {
+              const sb = document.createElement('span');
+              sb.className = 'text-[9px] px-1 py-0.5 rounded-full ui-badge-neutral shrink-0 leading-none';
+              sb.textContent = '瘦';
+              cap.appendChild(sb);
+            }
+            cap.onclick = () => openGalleryLightbox(idx, 'all');
+            grid.appendChild(cap);
+            return;
+          }
           const card = document.createElement('div');
           card.className = `ui-panel overflow-hidden flex flex-col transition ${isSel ? 'ring-2 ring-zinc-900 dark:ring-zinc-100' : ''}`;
 
@@ -9294,14 +9457,80 @@
         if ($('libCountRecipe')) $('libCountRecipe').textContent = String(studioState.recipeItems.length);
         renderRecipeGrid();
 
+        const libMode = studioState.libraryViewMode || '2col';
+
         // 1. Artist Presets Grid
         const aGrid = $('libArtistGrid');
+        aGrid.className = libMode === '4col'
+          ? 'grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-1.5'
+          : (libMode === 'capsule' ? 'flex flex-wrap gap-2' : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3');
         aGrid.innerHTML = '';
         if (!studioState.artistPresets.length) {
-          aGrid.innerHTML = '<div class="col-span-full ui-panel p-8 text-center text-xs ui-text-muted">还没有保存画师串，点右上角「+ 新建画师串」存一组带例图的画风吧。</div>';
+          aGrid.innerHTML = '<div class="w-full col-span-full ui-panel p-8 text-center text-xs ui-text-muted">还没有保存画师串，点右上角「+ 新建画师串」存一组带例图的画风吧。</div>';
         } else {
           studioState.artistPresets.forEach(p => {
             const active = studioState.activeArtistIds.includes(p.id);
+            const toggleArtist = () => {
+              if (active) studioState.activeArtistIds = studioState.activeArtistIds.filter(id => id !== p.id);
+              else studioState.activeArtistIds.push(p.id);
+              renderArtistPresets();
+              saveStudioStorage();
+            };
+            if (libMode === '4col') {
+              const card = document.createElement('div');
+              card.className = `ui-panel overflow-hidden relative aspect-square checkerboard cursor-pointer transition ${active ? 'ring-2 ring-zinc-900 dark:ring-zinc-100' : ''}`;
+              if (p.thumb) {
+                card.innerHTML = `<img src="${p.thumb}" loading="lazy" class="w-full h-full object-cover" />`;
+              } else {
+                card.innerHTML = '<div class="w-full h-full flex items-center justify-center text-[10px] ui-text-muted">画风</div>';
+              }
+              const tBtn = document.createElement('button');
+              tBtn.type = 'button';
+              tBtn.className = `absolute top-1 right-1 px-1.5 py-0.5 rounded-full text-[9px] font-medium z-10 ${active ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900' : 'bg-black/45 text-white'}`;
+              tBtn.textContent = active ? '✓' : '+';
+              tBtn.title = active ? '取消启用' : '启用画师串';
+              tBtn.onclick = (ev) => { ev.stopPropagation(); toggleArtist(); };
+              card.appendChild(tBtn);
+              const ov = document.createElement('div');
+              ov.className = 'absolute inset-x-0 bottom-0 px-1.5 py-1 bg-gradient-to-t from-black/75 via-black/35 to-transparent';
+              const tt = document.createElement('div');
+              tt.className = 'text-[10px] font-medium text-white truncate leading-tight';
+              tt.textContent = p.name;
+              ov.appendChild(tt);
+              card.appendChild(ov);
+              card.onclick = () => openArtistModal(p);
+              aGrid.appendChild(card);
+              return;
+            }
+            if (libMode === 'capsule') {
+              const cap = document.createElement('div');
+              cap.className = `ui-panel rounded-full pl-1.5 pr-1.5 py-1 inline-flex items-center gap-1.5 max-w-full cursor-pointer transition ${active ? 'ring-2 ring-zinc-900 dark:ring-zinc-100' : ''}`;
+              if (p.thumb) {
+                const im = document.createElement('img');
+                im.src = p.thumb;
+                im.loading = 'lazy';
+                im.className = 'w-7 h-7 rounded-full object-cover shrink-0 checkerboard';
+                cap.appendChild(im);
+              } else {
+                const ph = document.createElement('span');
+                ph.className = 'w-7 h-7 rounded-full ui-subcard flex items-center justify-center text-[10px] ui-text-muted shrink-0';
+                ph.textContent = '画';
+                cap.appendChild(ph);
+              }
+              const lbl = document.createElement('span');
+              lbl.className = 'text-xs font-medium ui-text-primary max-w-[110px] sm:max-w-[150px] truncate';
+              lbl.textContent = p.name;
+              cap.appendChild(lbl);
+              const tBtn = document.createElement('button');
+              tBtn.type = 'button';
+              tBtn.className = `${active ? 'ui-btn-primary' : 'ui-btn'} px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0`;
+              tBtn.textContent = active ? '已启用' : '启用';
+              tBtn.onclick = (ev) => { ev.stopPropagation(); toggleArtist(); };
+              cap.appendChild(tBtn);
+              cap.onclick = () => openArtistModal(p);
+              aGrid.appendChild(cap);
+              return;
+            }
             const card = document.createElement('div');
             card.className = `ui-panel overflow-hidden flex flex-col transition ${active ? 'ring-2 ring-zinc-900 dark:ring-zinc-100' : ''}`;
 
@@ -9376,12 +9605,81 @@
 
         // 2. Character Presets Grid
         const cGrid = $('libCharGrid');
+        cGrid.className = libMode === '4col'
+          ? 'grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-1.5'
+          : (libMode === 'capsule' ? 'flex flex-wrap gap-2' : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3');
         cGrid.innerHTML = '';
         if (!studioState.charCards.length) {
-          cGrid.innerHTML = '<div class="col-span-full ui-panel p-8 text-center text-xs ui-text-muted">还没有角色预设，点右上角「+ 新建角色」存好你的常用 OC / 角色吧。</div>';
+          cGrid.innerHTML = '<div class="w-full col-span-full ui-panel p-8 text-center text-xs ui-text-muted">还没有角色预设，点右上角「+ 新建角色」存好你的常用 OC / 角色吧。</div>';
         } else {
           studioState.charCards.forEach(c => {
             const active = studioState.activeCharIds.includes(c.id);
+            const toggleChar = () => {
+              if (active) {
+                studioState.activeCharIds = studioState.activeCharIds.filter(id => id !== c.id);
+              } else {
+                if (studioState.activeCharIds.length >= 6) { showToast('单张图最多同时启用 6 个角色槽'); return; }
+                studioState.activeCharIds.push(c.id);
+                if (!studioState.charCoords[c.id]) studioState.charCoords[c.id] = { x: 0.5, y: 0.5 };
+              }
+              renderCharCards();
+              saveStudioStorage();
+            };
+            if (libMode === '4col') {
+              const card = document.createElement('div');
+              card.className = `ui-panel overflow-hidden relative aspect-square checkerboard cursor-pointer transition ${active ? 'ring-2 ring-zinc-900 dark:ring-zinc-100' : ''}`;
+              if (c.avatar) {
+                card.innerHTML = `<img src="${c.avatar}" loading="lazy" class="w-full h-full object-cover" />`;
+              } else {
+                card.innerHTML = '<div class="w-full h-full flex items-center justify-center text-[10px] ui-text-muted">角色</div>';
+              }
+              const tBtn = document.createElement('button');
+              tBtn.type = 'button';
+              tBtn.className = `absolute top-1 right-1 px-1.5 py-0.5 rounded-full text-[9px] font-medium z-10 ${active ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900' : 'bg-black/45 text-white'}`;
+              tBtn.textContent = active ? '✓' : '+';
+              tBtn.title = active ? '取消出镜' : '选用角色';
+              tBtn.onclick = (ev) => { ev.stopPropagation(); toggleChar(); };
+              card.appendChild(tBtn);
+              const ov = document.createElement('div');
+              ov.className = 'absolute inset-x-0 bottom-0 px-1.5 py-1 bg-gradient-to-t from-black/75 via-black/35 to-transparent';
+              const tt = document.createElement('div');
+              tt.className = 'text-[10px] font-medium text-white truncate leading-tight';
+              tt.textContent = c.name;
+              ov.appendChild(tt);
+              card.appendChild(ov);
+              card.onclick = () => openCharModal(c);
+              cGrid.appendChild(card);
+              return;
+            }
+            if (libMode === 'capsule') {
+              const cap = document.createElement('div');
+              cap.className = `ui-panel rounded-full pl-1.5 pr-1.5 py-1 inline-flex items-center gap-1.5 max-w-full cursor-pointer transition ${active ? 'ring-2 ring-zinc-900 dark:ring-zinc-100' : ''}`;
+              if (c.avatar) {
+                const im = document.createElement('img');
+                im.src = c.avatar;
+                im.loading = 'lazy';
+                im.className = 'w-7 h-7 rounded-full object-cover shrink-0 checkerboard';
+                cap.appendChild(im);
+              } else {
+                const ph = document.createElement('span');
+                ph.className = 'w-7 h-7 rounded-full ui-subcard flex items-center justify-center text-[10px] ui-text-muted shrink-0';
+                ph.textContent = '角';
+                cap.appendChild(ph);
+              }
+              const lbl = document.createElement('span');
+              lbl.className = 'text-xs font-medium ui-text-primary max-w-[110px] sm:max-w-[150px] truncate';
+              lbl.textContent = c.name;
+              cap.appendChild(lbl);
+              const tBtn = document.createElement('button');
+              tBtn.type = 'button';
+              tBtn.className = `${active ? 'ui-btn-primary' : 'ui-btn'} px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0`;
+              tBtn.textContent = active ? '出镜中' : '选用';
+              tBtn.onclick = (ev) => { ev.stopPropagation(); toggleChar(); };
+              cap.appendChild(tBtn);
+              cap.onclick = () => openCharModal(c);
+              cGrid.appendChild(cap);
+              return;
+            }
             const card = document.createElement('div');
             card.className = `ui-panel overflow-hidden flex flex-col transition ${active ? 'ring-2 ring-zinc-900 dark:ring-zinc-100' : ''}`;
 
@@ -9448,11 +9746,65 @@
 
         // 3. Vibe Groups Grid
         const vGrid = $('libVibeGrid');
+        vGrid.className = libMode === '4col'
+          ? 'grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-2'
+          : (libMode === 'capsule' ? 'flex flex-wrap gap-2' : 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3');
         vGrid.innerHTML = '';
         if (!studioState.vibeGroups.length) {
-          vGrid.innerHTML = '<div class="col-span-full ui-panel p-8 text-center text-xs ui-text-muted">这里为你留好了 Vibe 组的位置～需要时去「生图 → 参考/Vibe」添加参考图并点「存为 Vibe 组」就会出现在这里。</div>';
+          vGrid.innerHTML = '<div class="w-full col-span-full ui-panel p-8 text-center text-xs ui-text-muted">这里为你留好了 Vibe 组的位置～需要时去「生图 → 参考/Vibe」添加参考图并点「存为 Vibe 组」就会出现在这里。</div>';
         } else {
           studioState.vibeGroups.forEach(g => {
+            const loadVibe = () => {
+              studioState.vibes = JSON.parse(JSON.stringify(g.items));
+              renderVibeUI();
+              switchWorkspace('studio');
+              switchStudioTab('stab-refs');
+              showToast(`已载入 Vibe 组：${g.name}`);
+            };
+            const firstImg = g.items?.[0]?.dataUrl || '';
+            if (libMode === '4col') {
+              const card = document.createElement('div');
+              card.className = 'ui-panel overflow-hidden relative aspect-square checkerboard cursor-pointer';
+              if (firstImg) card.innerHTML = `<img src="${firstImg}" loading="lazy" class="w-full h-full object-cover" />`;
+              const cnt = document.createElement('span');
+              cnt.className = 'absolute top-1 left-1 px-1.5 py-0.5 rounded text-[9px] font-medium bg-black/55 text-white';
+              cnt.textContent = `${g.items.length}张`;
+              card.appendChild(cnt);
+              const ov = document.createElement('div');
+              ov.className = 'absolute inset-x-0 bottom-0 px-1.5 py-1 bg-gradient-to-t from-black/75 via-black/35 to-transparent';
+              const tt = document.createElement('div');
+              tt.className = 'text-[10px] font-medium text-white truncate leading-tight';
+              tt.textContent = g.name;
+              ov.appendChild(tt);
+              card.appendChild(ov);
+              card.onclick = loadVibe;
+              vGrid.appendChild(card);
+              return;
+            }
+            if (libMode === 'capsule') {
+              const cap = document.createElement('div');
+              cap.className = 'ui-panel rounded-full pl-1.5 pr-1.5 py-1 inline-flex items-center gap-1.5 max-w-full cursor-pointer transition hover:opacity-90';
+              if (firstImg) {
+                const im = document.createElement('img');
+                im.src = firstImg;
+                im.loading = 'lazy';
+                im.className = 'w-7 h-7 rounded-full object-cover shrink-0 checkerboard';
+                cap.appendChild(im);
+              }
+              const lbl = document.createElement('span');
+              lbl.className = 'text-xs font-medium ui-text-primary max-w-[110px] sm:max-w-[150px] truncate';
+              lbl.textContent = `${g.name} (${g.items.length})`;
+              cap.appendChild(lbl);
+              const lBtn = document.createElement('button');
+              lBtn.type = 'button';
+              lBtn.className = 'ui-btn-primary px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0';
+              lBtn.textContent = '载入';
+              lBtn.onclick = (ev) => { ev.stopPropagation(); loadVibe(); };
+              cap.appendChild(lBtn);
+              cap.onclick = loadVibe;
+              vGrid.appendChild(cap);
+              return;
+            }
             const card = document.createElement('div');
             card.className = 'ui-panel p-3 flex flex-col gap-2.5';
 
@@ -9879,8 +10231,36 @@
       attachTagAutocomplete($('studioUc'), true);
 
       // Boot Studio
+      function syncViewModeButtons() {
+        const lm = studioState.libraryViewMode || '2col';
+        const gm = studioState.galleryViewMode || '2col';
+        document.querySelectorAll('.lib-view-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.libView === lm);
+        });
+        document.querySelectorAll('.gallery-view-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.galleryView === gm);
+        });
+      }
+      document.querySelectorAll('.lib-view-btn').forEach(btn => {
+        btn.onclick = () => {
+          studioState.libraryViewMode = btn.dataset.libView || '2col';
+          syncViewModeButtons();
+          renderLibraryPage();
+          saveStudioStorage();
+        };
+      });
+      document.querySelectorAll('.gallery-view-btn').forEach(btn => {
+        btn.onclick = () => {
+          studioState.galleryViewMode = btn.dataset.galleryView || '2col';
+          syncViewModeButtons();
+          renderGalleryPage();
+          saveStudioStorage();
+        };
+      });
+
       loadStudioStorage();
       syncStudioTextUI();
+      syncViewModeButtons();
       renderConnectionUI();
       renderArtistPresets();
       renderCharCards();
