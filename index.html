@@ -4876,18 +4876,104 @@
           x += widths[i] + gap;
         });
       } else {
-        const cols = sources.length <= 2 ? sources.length : (sources.length <= 4 ? 2 : 3);
-        const rows = Math.ceil(sources.length / cols);
-        const cellW = 720, cellH = 720;
-        canvas.width = padding * 2 + cols * cellW + (cols - 1) * gap;
-        canvas.height = padding * 2 + rows * cellH + (rows - 1) * gap;
+        // Smart Justified Row Layout: respects actual image aspect ratios, zero empty corners & zero dead side gutters
+        const rawRatios = sources.map(s => Math.max(0.2, Math.min(5, (s.width || 720) / Math.max(1, s.height || 720))));
+        const sortedR = [...rawRatios].sort((a, b) => a - b);
+        const medianR = Math.max(0.45, Math.min(2.0, sortedR[Math.floor(sortedR.length / 2)] || 1));
+        const effRatios = fit === 'cover' ? rawRatios.map(() => medianR) : rawRatios;
+
+        const n = sources.length;
+        let candidates = [];
+        if (n === 1) {
+          candidates = [[[0]]];
+        } else if (n === 2) {
+          candidates = [[[0, 1]], [[0], [1]]];
+        } else if (n === 3) {
+          candidates = [[[0, 1, 2]], [[0], [1, 2]], [[0, 1], [2]]];
+        } else if (n === 4) {
+          candidates = [[[0, 1], [2, 3]], [[0], [1, 2, 3]], [[0, 1, 2], [3]]];
+        } else if (n === 5) {
+          candidates = [[[0, 1], [2, 3, 4]], [[0, 1, 2], [3, 4]]];
+        } else if (n === 6) {
+          candidates = [[[0, 1, 2], [3, 4, 5]], [[0, 1], [2, 3], [4, 5]]];
+        } else {
+          const minR = 2;
+          const maxR = Math.min(n, Math.ceil(Math.sqrt(n)) + 2);
+          for (let r = minR; r <= maxR; r++) {
+            const base = Math.floor(n / r);
+            const extra = n % r;
+            const makePart = (extraFirst) => {
+              const rows = [];
+              let idx = 0;
+              for (let i = 0; i < r; i++) {
+                const cnt = base + ((extraFirst ? i < extra : i >= r - extra) ? 1 : 0);
+                const row = [];
+                for (let j = 0; j < cnt; j++) row.push(idx++);
+                rows.push(row);
+              }
+              return rows;
+            };
+            candidates.push(makePart(true));
+            if (extra > 0) candidates.push(makePart(false));
+          }
+        }
+
+        const maxSrcW = Math.max(...sources.map(s => s.width || 720));
+        let innerW = Math.min(2400, Math.max(1200, Math.round(maxSrcW * Math.min(2, Math.ceil(Math.sqrt(n))))));
+        let bestRows = candidates[0];
+        let bestScore = Infinity;
+        for (const rows of candidates) {
+          const rowHs = rows.map(row => {
+            const sumR = row.reduce((s, idx) => s + effRatios[idx], 0);
+            const availW = Math.max(64, innerW - (row.length - 1) * gap);
+            return availW / Math.max(0.1, sumR);
+          });
+          const totalH = rowHs.reduce((a, b) => a + b, 0) + (rows.length - 1) * gap;
+          const canvasR = innerW / Math.max(1, totalH);
+          const maxH = Math.max(...rowHs);
+          const minH = Math.min(...rowHs);
+          const score = Math.abs(Math.log(canvasR / 0.92)) + Math.log(maxH / Math.max(1, minH)) * 0.65;
+          if (score < bestScore) {
+            bestScore = score;
+            bestRows = rows;
+          }
+        }
+
+        // Compute final row heights and cap extreme canvas height for mobile Safari memory safety
+        const calcHeights = (w) => bestRows.map(row => {
+          const sumR = row.reduce((s, idx) => s + effRatios[idx], 0);
+          const availW = Math.max(64, w - (row.length - 1) * gap);
+          return Math.max(64, Math.round(availW / Math.max(0.1, sumR)));
+        });
+        let rowHeights = calcHeights(innerW);
+        let innerH = rowHeights.reduce((a, b) => a + b, 0) + (bestRows.length - 1) * gap;
+        if (innerH > 3600) {
+          innerW = Math.max(720, Math.round(innerW * (3600 / innerH)));
+          rowHeights = calcHeights(innerW);
+          innerH = rowHeights.reduce((a, b) => a + b, 0) + (bestRows.length - 1) * gap;
+        }
+
+        canvas.width = innerW + padding * 2;
+        canvas.height = innerH + padding * 2;
         ctx = canvas.getContext('2d');
         ctx.fillStyle = bgColor;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
-        sources.forEach((s, idx) => {
-          const r = Math.floor(idx / cols);
-          const c = idx % cols;
-          drawRoundedImage(ctx, s, padding + c * (cellW + gap), padding + r * (cellH + gap), cellW, cellH, radius, fit);
+
+        let curY = padding;
+        bestRows.forEach((row, rIdx) => {
+          const rh = rowHeights[rIdx];
+          const availW = innerW - (row.length - 1) * gap;
+          const sumR = row.reduce((s, idx) => s + effRatios[idx], 0);
+          let curX = padding;
+          row.forEach((srcIdx, cIdx) => {
+            const isLast = cIdx === row.length - 1;
+            const cw = isLast
+              ? Math.max(1, (padding + innerW) - curX)
+              : Math.max(1, Math.round((effRatios[srcIdx] / sumR) * availW));
+            drawRoundedImage(ctx, sources[srcIdx], curX, curY, cw, rh, radius, fit);
+            curX += cw + gap;
+          });
+          curY += rh + gap;
         });
       }
 
