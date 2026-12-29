@@ -4495,7 +4495,8 @@
           if (srcType === 'secondary') {
             item = selectedImgs[1] || state.images.find((_, idx) => idx !== state.currentIndex) || state.images[state.currentIndex];
           } else if (srcType === 'index' && typeof slot.sourceIndex === 'number') {
-            item = selectedImgs[slot.sourceIndex] || state.images[slot.sourceIndex] || state.images[state.currentIndex];
+            const pool = selectedImgs.length ? selectedImgs : state.images;
+            item = pool.length ? pool[slot.sourceIndex % pool.length] : state.images[state.currentIndex];
           } else {
             return srcCanvas;
           }
@@ -4512,19 +4513,34 @@
         const drawSlot = (slot, isPrimaryControl) => {
           const sCanvas = getSlotCanvas(slot);
           if (!sCanvas) return;
-          const isNorm = (Number(slot.w) <= 2 && Number(slot.h) <= 2);
+          const isPoly = slot.shape === 'polygon' && Array.isArray(slot.points) && slot.points.length >= 3;
+          let polyPts = null;
           let sx, sy, swBox, shBox;
-          if (slot.shape === 'circle' && isNorm) {
-            const dia = Number(slot.w) * minDim;
-            swBox = dia;
-            shBox = dia;
-            sx = Number(slot.x) * cw - dia / 2;
-            sy = Number(slot.y) * ch - dia / 2;
+          if (isPoly) {
+            polyPts = slot.points.map(([px, py]) => [
+              Number(px) <= 2 ? Number(px) * cw : Number(px),
+              Number(py) <= 2 ? Number(py) * ch : Number(py)
+            ]);
+            const xs = polyPts.map(p => p[0]);
+            const ys = polyPts.map(p => p[1]);
+            sx = Math.min(...xs);
+            sy = Math.min(...ys);
+            swBox = Math.max(10, Math.max(...xs) - sx);
+            shBox = Math.max(10, Math.max(...ys) - sy);
           } else {
-            sx = isNorm ? Number(slot.x) * cw : Number(slot.x);
-            sy = isNorm ? Number(slot.y) * ch : Number(slot.y);
-            swBox = isNorm ? Number(slot.w) * cw : Number(slot.w);
-            shBox = isNorm ? Number(slot.h) * ch : Number(slot.h);
+            const isNorm = (Number(slot.w) <= 2 && Number(slot.h) <= 2);
+            if (slot.shape === 'circle' && isNorm) {
+              const dia = Number(slot.w) * minDim;
+              swBox = dia;
+              shBox = dia;
+              sx = Number(slot.x) * cw - dia / 2;
+              sy = Number(slot.y) * ch - dia / 2;
+            } else {
+              sx = isNorm ? Number(slot.x) * cw : Number(slot.x);
+              sy = isNorm ? Number(slot.y) * ch : Number(slot.y);
+              swBox = isNorm ? Number(slot.w) * cw : Number(slot.w);
+              shBox = isNorm ? Number(slot.h) * ch : Number(slot.h);
+            }
           }
 
           const rad = Number(slot.radius) || 0;
@@ -4541,7 +4557,17 @@
 
           const makeClipPath = (x, y, wBox, hBox, r) => {
             ctx.beginPath();
-            if (slot.shape === 'circle') {
+            if (isPoly && polyPts) {
+              const cx0 = sx + swBox / 2;
+              const cy0 = sy + shBox / 2;
+              polyPts.forEach(([px, py], idx) => {
+                const lx = px - cx0;
+                const ly = py - cy0;
+                if (idx === 0) ctx.moveTo(lx, ly);
+                else ctx.lineTo(lx, ly);
+              });
+              ctx.closePath();
+            } else if (slot.shape === 'circle') {
               ctx.arc(x + wBox / 2, y + hBox / 2, Math.min(wBox, hBox) / 2, 0, Math.PI * 2);
             } else if (slot.shape === 'ellipse') {
               ctx.ellipse(x + wBox / 2, y + hBox / 2, wBox / 2, hBox / 2, 0, 0, Math.PI * 2);
@@ -4612,6 +4638,20 @@
             makeClipPath(-swBox / 2 - 4, -shBox / 2 - 4, swBox + 8, shBox + 8, rad + 4);
             ctx.strokeStyle = 'rgba(255,255,255,0.32)';
             ctx.lineWidth = Math.max(1, minDim * 0.0012);
+            ctx.stroke();
+          }
+          if (slot.borderColor) {
+            if (slot.outerGutterColor) {
+              makeClipPath(ix, iy, iw, ih, Math.max(0, rad - pad));
+              ctx.strokeStyle = slot.outerGutterColor;
+              ctx.lineWidth = Math.max(2, (Number(slot.outerGutterWidth) || 0.008) * minDim);
+              ctx.lineJoin = 'miter';
+              ctx.stroke();
+            }
+            makeClipPath(ix, iy, iw, ih, Math.max(0, rad - pad));
+            ctx.strokeStyle = slot.borderColor;
+            ctx.lineWidth = Math.max(1.5, (Number(slot.borderWidth) || 0.0028) * minDim);
+            ctx.lineJoin = 'miter';
             ctx.stroke();
           }
 
@@ -4854,6 +4894,144 @@
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText(label, bx + bw / 2, cy + 0.5);
+          } else if (d.type === 'halftone') {
+            const x = Number(d.x) <= 2 ? Number(d.x) * cw : Number(d.x);
+            const y = Number(d.y) <= 2 ? Number(d.y) * ch : Number(d.y);
+            const bw = Number(d.w) <= 2 ? Number(d.w) * cw : Number(d.w);
+            const bh = Number(d.h) <= 2 ? Number(d.h) * ch : Number(d.h);
+            const step = Math.max(7, Math.round((Number(d.stepRatio) || 0.011) * minDim));
+            const maxR = Math.max(1.5, step * (Number(d.dotScale) || 0.34));
+            const fadeDir = d.fade || 'none';
+            ctx.fillStyle = d.color || 'rgba(24,24,27,0.14)';
+            for (let gy = y; gy <= y + bh; gy += step) {
+              const rowIdx = Math.round((gy - y) / step);
+              const xOff = (rowIdx % 2) * (step * 0.5);
+              for (let gx = x + xOff; gx <= x + bw; gx += step) {
+                let t = 1;
+                if (fadeDir === 'down') t = 1 - (gy - y) / Math.max(1, bh);
+                else if (fadeDir === 'up') t = (gy - y) / Math.max(1, bh);
+                else if (fadeDir === 'right') t = 1 - (gx - x) / Math.max(1, bw);
+                else if (fadeDir === 'left') t = (gx - x) / Math.max(1, bw);
+                else if (fadeDir === 'radial') {
+                  const dx = (gx - (x + bw / 2)) / Math.max(1, bw / 2);
+                  const dy = (gy - (y + bh / 2)) / Math.max(1, bh / 2);
+                  t = Math.max(0, 1 - Math.hypot(dx, dy));
+                }
+                const r = maxR * Math.max(0, Math.min(1, t));
+                if (r > 0.6) {
+                  ctx.beginPath();
+                  ctx.arc(gx, gy, r, 0, Math.PI * 2);
+                  ctx.fill();
+                }
+              }
+            }
+          } else if (d.type === 'obiBand') {
+            const x = Number(d.x) <= 2 ? Number(d.x) * cw : Number(d.x);
+            const y = Number(d.y) <= 2 ? Number(d.y) * ch : Number(d.y);
+            const bw = Number(d.w) <= 2 ? Number(d.w) * cw : Number(d.w);
+            const bh = Number(d.h) <= 2 ? Number(d.h) * ch : Number(d.h);
+            if (d.shadow) {
+              ctx.shadowColor = 'rgba(15,23,42,0.16)';
+              ctx.shadowBlur = minDim * 0.02;
+              ctx.shadowOffsetY = -minDim * 0.004;
+            }
+            ctx.fillStyle = d.bg || 'rgba(252,251,248,0.94)';
+            ctx.fillRect(x, y, bw, bh);
+            ctx.shadowColor = 'transparent';
+            if (d.accentColor) {
+              const ah = Math.max(2, Math.round((Number(d.accentRatio) || 0.0045) * minDim));
+              ctx.fillStyle = d.accentColor;
+              ctx.fillRect(x, y, bw, ah);
+            }
+            if (d.borderColor) {
+              ctx.strokeStyle = d.borderColor;
+              ctx.lineWidth = Math.max(1, minDim * 0.0014);
+              ctx.strokeRect(x, y, bw, bh);
+            }
+          } else if (d.type === 'volumeBadge') {
+            const cx = Number(d.x) <= 2 ? Number(d.x) * cw : Number(d.x);
+            const cy = Number(d.y) <= 2 ? Number(d.y) * ch : Number(d.y);
+            const r = (Number(d.radiusRatio) || 0.052) * minDim;
+            ctx.shadowColor = 'rgba(15,23,42,0.20)';
+            ctx.shadowBlur = r * 0.35;
+            ctx.shadowOffsetY = r * 0.08;
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.fillStyle = d.bg || '#fdfcf9';
+            ctx.fill();
+            ctx.shadowColor = 'transparent';
+            ctx.lineWidth = Math.max(2, r * 0.07);
+            ctx.strokeStyle = d.borderColor || '#18181b';
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx, cy, r * 0.84, 0, Math.PI * 2);
+            ctx.lineWidth = Math.max(1, r * 0.025);
+            ctx.strokeStyle = d.innerBorderColor || 'rgba(24,24,27,0.35)';
+            ctx.stroke();
+            ctx.fillStyle = d.textColor || '#18181b';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            if (d.subText) {
+              ctx.font = `700 ${Math.round(r * 0.24)}px "Inter", sans-serif`;
+              ctx.fillText(String(d.subText), cx, cy - r * 0.36);
+            }
+            ctx.font = `800 ${Math.round(r * 0.72)}px "Georgia", "Times New Roman", serif`;
+            ctx.fillText(String(d.text || '01'), cx, cy + (d.subText ? r * 0.14 : 0));
+          } else if (d.type === 'barcode') {
+            const x = Number(d.x) <= 2 ? Number(d.x) * cw : Number(d.x);
+            const y = Number(d.y) <= 2 ? Number(d.y) * ch : Number(d.y);
+            const bw = Number(d.w) <= 2 ? Number(d.w) * cw : Number(d.w);
+            const bh = Number(d.h) <= 2 ? Number(d.h) * ch : Number(d.h);
+            const padX = bw * 0.07;
+            const padY = bh * 0.11;
+            ctx.fillStyle = d.bg || 'rgba(255,255,255,0.95)';
+            ctx.fillRect(x, y, bw, bh);
+            if (d.borderColor) {
+              ctx.strokeStyle = d.borderColor;
+              ctx.lineWidth = Math.max(1, minDim * 0.0012);
+              ctx.strokeRect(x, y, bw, bh);
+            }
+            const barsX = x + padX;
+            const barsY = y + padY;
+            const barsW = bw - padX * 2;
+            const barsH = bh * 0.62;
+            const pattern = [2,1,1,3,1,2,1,1,2,3,1,1,2,1,3,1,2,1,1,2,1,3,1,2,1,1,2,1,2,1,3,1,2];
+            const totalUnits = pattern.reduce((a, b) => a + b, 0);
+            const unitW = barsW / totalUnits;
+            ctx.fillStyle = d.barColor || '#18181b';
+            let curX = barsX;
+            pattern.forEach((u, idx) => {
+              if (idx % 2 === 0) ctx.fillRect(curX, barsY, Math.max(1, u * unitW), barsH);
+              curX += u * unitW;
+            });
+            ctx.font = `600 ${Math.max(9, Math.round(bh * 0.16))}px "SF Mono", "Menlo", monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            ctx.fillText(String(d.code || 'ISBN 978-4-08-000129-5'), x + bw / 2, y + bh - padY * 0.45);
+          } else if (d.type === 'speechBubble') {
+            const cx = Number(d.x) <= 2 ? Number(d.x) * cw : Number(d.x);
+            const cy = Number(d.y) <= 2 ? Number(d.y) * ch : Number(d.y);
+            const rx = (Number(d.rxRatio) || 0.085) * minDim;
+            const ry = (Number(d.ryRatio) || 0.044) * minDim;
+            ctx.shadowColor = 'rgba(15,23,42,0.14)';
+            ctx.shadowBlur = minDim * 0.014;
+            ctx.shadowOffsetY = minDim * 0.004;
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+            ctx.fillStyle = d.bg || 'rgba(255,255,255,0.96)';
+            ctx.fill();
+            ctx.shadowColor = 'transparent';
+            ctx.lineWidth = Math.max(1.5, minDim * 0.0022);
+            ctx.strokeStyle = d.borderColor || '#18181b';
+            ctx.stroke();
+            if (d.text) {
+              const fSize = Math.max(11, Math.round((Number(d.sizeRatio) || 0.017) * minDim));
+              ctx.font = `700 ${fSize}px "PingFang SC", "Inter", sans-serif`;
+              ctx.fillStyle = d.textColor || '#18181b';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(String(d.text), cx, cy, rx * 1.75);
+            }
           }
           ctx.restore();
         });
@@ -4882,12 +5060,30 @@
               ctx.shadowBlur = Math.max(4, fSize * 0.25);
               ctx.shadowOffsetY = 1;
             }
-            if (t.rot) {
+            const drawOneLine = (str, px, py, mw) => {
+              if (t.strokeColor) {
+                ctx.lineJoin = 'round';
+                ctx.miterLimit = 2;
+                ctx.strokeStyle = t.strokeColor;
+                ctx.lineWidth = Math.max(2, (Number(t.strokeWidthRatio) || 0.0065) * minDim);
+                ctx.strokeText(str, px, py, mw);
+              }
+              ctx.fillText(str, px, py, mw);
+            };
+            if (t.vertical) {
+              const chars = Array.from(raw);
+              const lh = fSize * (Number(t.lineHeight) || 1.12);
+              ctx.translate(tx, ty);
+              if (t.rot) ctx.rotate((Number(t.rot) * Math.PI) / 180);
+              chars.forEach((ch, ci) => {
+                drawOneLine(ch, 0, ci * lh, undefined);
+              });
+            } else if (t.rot) {
               ctx.translate(tx, ty);
               ctx.rotate((Number(t.rot) * Math.PI) / 180);
-              ctx.fillText(raw, 0, 0, maxW);
+              drawOneLine(raw, 0, 0, maxW);
             } else {
-              ctx.fillText(raw, tx, ty, maxW);
+              drawOneLine(raw, tx, ty, maxW);
             }
             ctx.restore();
           });
