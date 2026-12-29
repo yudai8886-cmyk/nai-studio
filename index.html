@@ -2166,16 +2166,16 @@
           <div>
             <div class="flex justify-between text-[11px] mb-1">
               <span class="ui-text-secondary">彩噪强度</span>
-              <span id="noiseLevelVal" class="ui-text-primary font-medium">9%</span>
+              <span id="noiseLevelVal" class="ui-text-primary font-medium">0%</span>
             </div>
-            <input id="noiseLevel" type="range" min="0" max="45" value="9" class="w-full" />
+            <input id="noiseLevel" type="range" min="0" max="45" value="0" class="w-full" />
           </div>
           <div>
             <div class="flex justify-between text-[11px] mb-1">
               <span class="ui-text-secondary">边缘色散 (RGB 错位)</span>
-              <span id="rgbShiftVal" class="ui-text-primary font-medium">1px</span>
+              <span id="rgbShiftVal" class="ui-text-primary font-medium">0px</span>
             </div>
-            <input id="rgbShift" type="range" min="0" max="6" step="0.5" value="1" class="w-full" />
+            <input id="rgbShift" type="range" min="0" max="6" step="0.5" value="0" class="w-full" />
           </div>
         </div>
       </div>
@@ -3066,14 +3066,25 @@
       const rgbShift = Number($('rgbShift').value);
 
       if (rgbShift > 0) {
-        ctx.save();
-        ctx.globalAlpha = 0.08;
-        ctx.globalCompositeOperation = 'screen';
-        ctx.fillStyle = '#ff2a5f';
-        ctx.fillRect(rgbShift, 0, w, h);
-        ctx.fillStyle = '#00e5ff';
-        ctx.fillRect(-rgbShift, 0, w, h);
-        ctx.restore();
+        const shiftPx = Math.max(1, Math.round(rgbShift * Math.max(0.8, Math.min(2.5, w / 1000))));
+        try {
+          const imgData = ctx.getImageData(0, 0, w, h);
+          const src = new Uint8ClampedArray(imgData.data);
+          const dst = imgData.data;
+          for (let y = 0; y < h; y++) {
+            const rowOff = y * w;
+            for (let x = 0; x < w; x++) {
+              const i = (rowOff + x) * 4;
+              const rx = x + shiftPx < w ? x + shiftPx : w - 1;
+              const bx = x - shiftPx >= 0 ? x - shiftPx : 0;
+              const ri = (rowOff + rx) * 4;
+              const bi = (rowOff + bx) * 4;
+              dst[i] = (src[i] * 0.65 + src[ri] * 0.35);
+              dst[i + 2] = (src[i + 2] * 0.65 + src[bi + 2] * 0.35);
+            }
+          }
+          ctx.putImageData(imgData, 0, 0);
+        } catch (_) {}
       }
 
       if (noiseLevel > 0) {
