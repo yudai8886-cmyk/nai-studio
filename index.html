@@ -574,6 +574,7 @@
         <span class="text-[11px] font-medium ui-text-primary truncate">实时吸顶预览（可拖拽构图）</span>
       </div>
       <div class="flex items-center gap-1 shrink-0">
+        <button id="btnPipFullscreen" type="button" class="ui-btn px-2 py-0.5 rounded text-[10px] font-medium">全屏</button>
         <button id="btnPipToggleSize" type="button" class="ui-btn px-2 py-0.5 rounded text-[10px] font-medium">放大</button>
         <button id="btnPipClose" type="button" class="ui-btn px-2 py-0.5 rounded text-[10px] font-medium">收起</button>
       </div>
@@ -686,24 +687,6 @@
 
       <!-- SUBTAB 1: PROMPTS & CHARACTER CARDS -->
       <div id="stab-prompt" class="studio-tab-panel ui-panel p-4 flex flex-col gap-3.5">
-        <!-- Quick Model Bar -->
-        <div class="flex items-center gap-2">
-          <label for="studioModel" class="text-[11px] font-medium ui-text-secondary shrink-0">模型</label>
-          <select id="studioModel" class="ui-select flex-1 px-2.5 py-1.5 text-xs">
-            <option value="nai-diffusion-5-full">NAI V5 Full (最新主力)</option>
-            <option value="nai-diffusion-5-full-medium">NAI V5 Full · Medium (14步省额)</option>
-            <option value="nai-diffusion-5-curated">NAI V5 Curated</option>
-            <option value="nai-diffusion-4-5-full">NAI V4.5 Full (支持 Vibe 组)</option>
-            <option value="nai-diffusion-4-5-curated">NAI V4.5 Curated</option>
-            <option value="custom">自定义模型 ID...</option>
-          </select>
-        </div>
-        <input id="studioCustomModel" type="text" placeholder="输入自定义模型 ID，如 nai-diffusion-5-full" class="hidden ui-input w-full px-3 py-1.5 text-xs" />
-
-        <div id="studioModelHint" class="ui-subcard px-3 py-2 text-[11px] ui-text-secondary leading-relaxed">
-          V5 Full：支持多角色分槽、自然语言、Precise Reference（含服装参考）及原生透明底。
-        </div>
-
         <!-- Artist / Style Presets (Collapsible) -->
         <div id="artistPresetSection" class="ui-subcard p-2.5 flex flex-col gap-2">
           <div id="artistPresetHeader" role="button" tabindex="0" aria-expanded="false" class="flex items-center justify-between gap-2 cursor-pointer select-none">
@@ -736,6 +719,10 @@
                 <input id="studioQualityToggle" type="checkbox" checked class="rounded" />
                 <span>自动质量词</span>
               </label>
+              <button id="btnExpandStudioPrompt" type="button" class="ui-btn inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px]" title="展开大窗口编辑长提示词">
+                <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                <span>展开</span>
+              </button>
             </div>
           </div>
           <textarea id="studioPrompt" rows="4" class="ui-input w-full px-3 py-2 text-xs leading-relaxed resize-y" placeholder="只填本次想画的场景、动作或构图即可；已选的画师串与角色卡会在点击生图时自动组合~"></textarea>
@@ -814,6 +801,25 @@
 
       <!-- SUBTAB 2: PARAMETERS & COMPOSITION -->
       <div id="stab-params" class="studio-tab-panel hidden ui-panel p-4 flex flex-col gap-3.5">
+        <!-- Model Selector -->
+        <div class="flex flex-col gap-2 pb-3 border-b ui-divider">
+          <div class="flex items-center gap-2">
+            <label for="studioModel" class="text-xs font-medium ui-text-primary shrink-0">生图模型</label>
+            <select id="studioModel" class="ui-select flex-1 px-2.5 py-1.5 text-xs">
+              <option value="nai-diffusion-5-full">NAI V5 Full (最新主力)</option>
+              <option value="nai-diffusion-5-full-medium">NAI V5 Full · Medium (14步省额)</option>
+              <option value="nai-diffusion-5-curated">NAI V5 Curated</option>
+              <option value="nai-diffusion-4-5-full">NAI V4.5 Full (支持 Vibe 组)</option>
+              <option value="nai-diffusion-4-5-curated">NAI V4.5 Curated</option>
+              <option value="custom">自定义模型 ID...</option>
+            </select>
+          </div>
+          <input id="studioCustomModel" type="text" placeholder="输入自定义模型 ID，如 nai-diffusion-5-full" class="hidden ui-input w-full px-3 py-1.5 text-xs" />
+          <div id="studioModelHint" class="ui-subcard px-3 py-2 text-[11px] ui-text-secondary leading-relaxed">
+            V5 Full：支持多角色分槽、自然语言、Precise Reference（含服装参考）及原生透明底。
+          </div>
+        </div>
+
         <div class="border-b ui-divider pb-2">
           <h2 class="text-sm font-medium ui-text-primary">分辨率与采样参数</h2>
           <p class="text-[11px] ui-text-muted">自动按当前模型（V5 / V5 Medium / V4.5）适配</p>
@@ -1097,6 +1103,7 @@
         <button id="btnStudioGenerate" type="button" class="ui-btn-primary flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-medium flex items-center justify-center gap-2">
           <span id="genBtnIcon" class="inline-flex items-center"><svg class="icon-sm inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg></span>
           <span id="genBtnLabel">开始生图</span>
+          <span id="studioBarModelPill" class="text-[10px] px-1.5 py-0.5 rounded-md font-normal opacity-80" style="background: rgba(128,128,128,0.22);">V5 Full</span>
         </button>
         <button id="btnStudioStop" type="button" class="hidden ui-btn px-3.5 py-2.5 rounded-xl text-xs font-medium text-red-500">停止</button>
         </div>
@@ -1148,6 +1155,24 @@
   </div>
 
   <!-- Artist Preset Add Modal -->
+  <!-- Prompt Expand Editor Modal -->
+  <div id="promptExpandModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5" style="background: rgba(0,0,0,0.48); backdrop-filter: blur(4px);">
+    <div class="ui-panel w-full max-w-2xl p-4 sm:p-5 flex flex-col gap-3" style="height: min(82vh, 640px);">
+      <div class="flex items-center justify-between gap-2 border-b ui-divider pb-2.5 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <h3 class="text-sm font-semibold ui-text-primary truncate">编辑画面提示词</h3>
+          <span id="promptExpandMeta" class="text-[10px] px-1.5 py-0.5 rounded-md ui-badge-neutral shrink-0">0 词</span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btnPromptExpandClear" type="button" class="ui-btn px-2.5 py-1 rounded-lg text-xs ui-text-muted">清空</button>
+          <button id="btnPromptExpandDone" type="button" class="ui-btn-primary px-3 py-1 rounded-lg text-xs font-medium">完成</button>
+        </div>
+      </div>
+      <textarea id="promptExpandTextarea" class="ui-input w-full flex-1 p-3 text-xs sm:text-sm leading-relaxed resize-none" placeholder="只填本次想画的场景、动作或构图即可；支持英文词库自动补全~"></textarea>
+      <div class="text-[11px] ui-text-muted shrink-0">输入内容会自动实时同步回主框，点「完成」或空白处即可关闭。</div>
+    </div>
+  </div>
+
   <div id="artistModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(0,0,0,0.48); backdrop-filter: blur(4px);">
     <div class="ui-panel w-full max-w-md p-4 sm:p-5 flex flex-col gap-3">
       <div class="flex items-center justify-between border-b ui-divider pb-2">
@@ -1387,12 +1412,15 @@
         </div>
         <div id="lbSubtitle" class="text-[10px] text-white/55 truncate mt-0.5"></div>
       </div>
-      <button id="btnLbClose" type="button" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0 transition" aria-label="关闭大图">
-        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-      </button>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnLbResetZoom" type="button" class="hidden px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white text-[11px] font-medium transition">100% · 复位</button>
+        <button id="btnLbClose" type="button" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center shrink-0 transition" aria-label="关闭大图">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
     </div>
 
-    <div id="lbStage" class="relative flex-1 min-h-0 flex items-center justify-center overflow-hidden p-3 sm:p-6" style="touch-action: pan-y;">
+    <div id="lbStage" class="relative flex-1 min-h-0 flex items-center justify-center overflow-hidden p-3 sm:p-6" style="touch-action: none; overscroll-behavior: contain;">
       <button id="btnLbPrev" type="button" class="absolute left-2 sm:left-5 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-black/45 hover:bg-black/70 border border-white/15 text-white flex items-center justify-center transition" aria-label="上一张">
         <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
       </button>
@@ -1402,7 +1430,8 @@
       </button>
     </div>
 
-    <div class="px-3 py-3 border-t border-white/10 shrink-0 flex items-center justify-center gap-2 flex-wrap">
+    <div id="lbFooterActions" class="px-3 py-3 border-t border-white/10 shrink-0 flex items-center justify-center gap-2 flex-wrap">
+      <span id="lbPreviewHint" class="hidden text-[11px] text-white/65">双指捏合缩放 · 单指拖动看细节 · 双击放大/复位</span>
       <button id="btnLbToggleSel" type="button" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-medium inline-flex items-center gap-1.5 transition">
         <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
         <span id="lbSelLabel">勾选</span>
@@ -1905,12 +1934,23 @@
         <div class="flex flex-col gap-2.5 border-t ui-divider pt-3">
           <div class="text-xs font-medium ui-text-primary">内置文字水印</div>
           <div>
-            <label for="wmText" class="block text-[11px] ui-text-secondary mb-1">主水印文字</label>
-            <input id="wmText" type="text" value="Art by @My_NAI_Gallery" class="ui-input w-full px-3 py-2 text-xs" />
+            <label for="wmText" class="block text-[11px] ui-text-secondary mb-1">主水印文字（可留空）</label>
+            <input id="wmText" type="text" value="Art by @My_NAI_Gallery" placeholder="留空则不显示主水印" class="ui-input w-full px-3 py-2 text-xs" />
           </div>
           <div>
-            <label for="wmSubText" class="block text-[11px] ui-text-secondary mb-1">副水印（留空仅显示主水印）</label>
-            <input id="wmSubText" type="text" value="ORIGINAL ILLUSTRATION · DO NOT REPOST" class="ui-input w-full px-3 py-2 text-xs" />
+            <label for="wmSubText" class="block text-[11px] ui-text-secondary mb-1">副水印文字（可留空）</label>
+            <input id="wmSubText" type="text" value="ORIGINAL ILLUSTRATION · DO NOT REPOST" placeholder="留空则不显示副水印" class="ui-input w-full px-3 py-2 text-xs" />
+          </div>
+          <div>
+            <label for="wmFont" class="block text-[11px] ui-text-secondary mb-1">水印字体风格（系统内置 · 零内存占用）</label>
+            <select id="wmFont" class="ui-select w-full px-2.5 py-2 text-xs">
+              <option value="sans" selected>现代无衬线（默认）</option>
+              <option value="script">英文花体 · 手写连笔</option>
+              <option value="italicSerif">优雅斜体衬线 · 杂志感</option>
+              <option value="serif">古典衬线体 · 画册感</option>
+              <option value="kai">柔和楷体 · 文艺手账</option>
+              <option value="mono">复古等宽体 · 胶片编号</option>
+            </select>
           </div>
 
           <div class="grid grid-cols-2 gap-2.5">
@@ -2438,6 +2478,19 @@
           <div>
             <label for="frameCaption" class="block text-xs font-medium ui-text-secondary mb-1">署名 / 秀图文案（支持 @昵称）</label>
             <input id="frameCaption" type="text" value="Art by @My_NAI_Gallery" class="ui-input w-full px-3 py-2 text-xs" />
+          </div>
+          <div>
+            <label for="frameFont" class="block text-xs font-medium ui-text-secondary mb-1">预览框字体（系统内置 · 零内存占用）</label>
+            <select id="frameFont" class="ui-select w-full px-2.5 py-2 text-xs">
+              <option value="auto" selected>模板默认（保留各模板原设计）</option>
+              <option value="followWm">跟随水印字体</option>
+              <option value="script">英文花体 · 手写连笔</option>
+              <option value="italicSerif">优雅斜体衬线 · 杂志感</option>
+              <option value="serif">古典衬线体 · 画册感</option>
+              <option value="kai">柔和楷体 · 文艺手账</option>
+              <option value="mono">复古等宽体 · 胶片编号</option>
+              <option value="sans">现代无衬线</option>
+            </select>
           </div>
 
           <!-- Auto-Zoom & Crop Adjustment Controls -->
@@ -3103,10 +3156,22 @@
         ctx.restore();
       }
 
-      if (drawText) {
-        const text = $('wmText').value.trim();
-        const sub = $('wmSubText').value.trim();
+      const wmMainText = $('wmText').value.trim();
+      const wmSubText = $('wmSubText').value.trim();
+      if (drawText && (wmMainText || wmSubText)) {
+        const text = wmMainText;
+        const sub = wmSubText;
         const style = $('wmStyle').value;
+        const fontKey = $('wmFont') ? $('wmFont').value : 'sans';
+        const fontPresets = {
+          sans: { mainPrefix: '600', subPrefix: '500', family: '"Inter", "PingFang SC", "Helvetica Neue", sans-serif', scale: 1.0 },
+          script: { mainPrefix: '400', subPrefix: '400', family: '"Snell Roundhand", "Savoye LET", "Brush Script MT", "Segoe Script", "Apple Chancery", "Kaiti SC", cursive', scale: 1.24 },
+          italicSerif: { mainPrefix: 'italic 500', subPrefix: 'italic 400', family: '"Baskerville", "Didot", "Georgia", "Times New Roman", "Songti SC", serif', scale: 1.05 },
+          serif: { mainPrefix: '500', subPrefix: '400', family: '"Georgia", "Songti SC", "STSong", "Noto Serif SC", serif', scale: 1.02 },
+          kai: { mainPrefix: '500', subPrefix: '400', family: '"Kaiti SC", "STKaiti", "KaiTi", "BiauKai", serif', scale: 1.06 },
+          mono: { mainPrefix: '500', subPrefix: '400', family: '"SF Mono", "Menlo", "Consolas", "Courier New", monospace', scale: 0.94 }
+        };
+        const fp = fontPresets[fontKey] || fontPresets.sans;
         const size = Number($('wmSize').value) * Math.max(0.75, Math.min(2.2, w / 950));
         const gap = Number($('wmGap').value) * Math.max(0.75, Math.min(2.0, w / 950));
         const angle = (Number($('wmAngle').value) * Math.PI) / 180;
@@ -3120,23 +3185,38 @@
         ctx.textBaseline = 'middle';
 
         const paint = (x, y, sz) => {
-          ctx.font = `600 ${sz}px "Inter", "PingFang SC", sans-serif`;
-          if ($('wmColorMode').value === 'hollow') {
-            ctx.lineWidth = Math.max(1.2, sz * 0.055);
-            ctx.strokeStyle = colors.stroke;
-            ctx.strokeText(text, x, y);
-          } else {
-            ctx.lineWidth = Math.max(1.5, sz * 0.08);
-            ctx.strokeStyle = colors.stroke;
-            ctx.strokeText(text, x, y);
-            ctx.fillStyle = colors.fill;
-            ctx.fillText(text, x, y);
+          const effSz = sz * fp.scale;
+          if (text) {
+            ctx.font = `${fp.mainPrefix} ${effSz}px ${fp.family}`;
+            if ($('wmColorMode').value === 'hollow') {
+              ctx.lineWidth = Math.max(1.2, effSz * 0.048);
+              ctx.strokeStyle = colors.stroke;
+              ctx.strokeText(text, x, y);
+            } else {
+              ctx.lineWidth = Math.max(1.4, effSz * 0.072);
+              ctx.strokeStyle = colors.stroke;
+              ctx.strokeText(text, x, y);
+              ctx.fillStyle = colors.fill;
+              ctx.fillText(text, x, y);
+            }
           }
           if (sub) {
-            const ssz = sz * 0.42;
-            ctx.font = `500 ${ssz}px "Inter", sans-serif`;
-            ctx.fillStyle = colors.fill === 'transparent' ? colors.stroke : colors.fill;
-            ctx.fillText(sub, x, y + sz * 0.78);
+            const ssz = text ? (effSz * 0.42) : (effSz * 0.62);
+            const subY = text ? (y + effSz * 0.76) : y;
+            ctx.font = `${fp.subPrefix} ${ssz}px ${fp.family}`;
+            if (!text && $('wmColorMode').value === 'hollow') {
+              ctx.lineWidth = Math.max(1.0, ssz * 0.055);
+              ctx.strokeStyle = colors.stroke;
+              ctx.strokeText(sub, x, subY);
+            } else {
+              if (!text) {
+                ctx.lineWidth = Math.max(1.2, ssz * 0.075);
+                ctx.strokeStyle = colors.stroke;
+                ctx.strokeText(sub, x, subY);
+              }
+              ctx.fillStyle = colors.fill === 'transparent' ? colors.stroke : colors.fill;
+              ctx.fillText(sub, x, subY);
+            }
           }
         };
 
@@ -3347,6 +3427,43 @@
       }
     }
 
+    const BUILTIN_FONT_PRESETS = {
+      sans: { mainPrefix: '600', subPrefix: '500', family: '"Inter", "PingFang SC", "Helvetica Neue", sans-serif', scale: 1.0 },
+      script: { mainPrefix: '400', subPrefix: '400', family: '"Snell Roundhand", "Savoye LET", "Brush Script MT", "Segoe Script", "Apple Chancery", "Kaiti SC", cursive', scale: 1.24 },
+      italicSerif: { mainPrefix: 'italic 500', subPrefix: 'italic 400', family: '"Baskerville", "Didot", "Georgia", "Times New Roman", "Songti SC", serif', scale: 1.05 },
+      serif: { mainPrefix: '500', subPrefix: '400', family: '"Georgia", "Songti SC", "STSong", "Noto Serif SC", serif', scale: 1.02 },
+      kai: { mainPrefix: '500', subPrefix: '400', family: '"Kaiti SC", "STKaiti", "KaiTi", "BiauKai", serif', scale: 1.06 },
+      mono: { mainPrefix: '500', subPrefix: '400', family: '"SF Mono", "Menlo", "Consolas", "Courier New", monospace', scale: 0.94 }
+    };
+
+    function applyFrameFontOverride(targetCtx) {
+      if (!targetCtx) return targetCtx;
+      let fk = $('frameFont') ? $('frameFont').value : 'auto';
+      if (fk === 'auto') return targetCtx;
+      if (fk === 'followWm') fk = $('wmFont') ? $('wmFont').value : 'sans';
+      const fp = BUILTIN_FONT_PRESETS[fk];
+      if (!fp) return targetCtx;
+      const protoDesc = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'font');
+      if (!protoDesc || !protoDesc.set) return targetCtx;
+      try {
+        Object.defineProperty(targetCtx, 'font', {
+          configurable: true,
+          get() { return protoDesc.get.call(this); },
+          set(val) {
+            const s = String(val || '');
+            const m = s.match(/(\d+(?:\.\d+)?)px/i);
+            if (m) {
+              const px = Math.max(8, Math.round(parseFloat(m[1]) * fp.scale * 10) / 10);
+              protoDesc.set.call(this, `${fp.mainPrefix} ${px}px ${fp.family}`);
+            } else {
+              protoDesc.set.call(this, val);
+            }
+          }
+        });
+      } catch (_) {}
+      return targetCtx;
+    }
+
     function applyFrame(srcCanvas) {
       const frame = $('frameType').value;
       if (frame === 'none') return srcCanvas;
@@ -3482,7 +3599,7 @@
       if (frame === 'selectedShow') {
         const ow = 1080, oh = 1280;
         out.width = ow; out.height = oh;
-        ctx = out.getContext('2d');
+        ctx = applyFrameFontOverride(out.getContext('2d'));
 
         // Soft versatile alabaster card background
         ctx.fillStyle = '#f8f8f9';
@@ -3610,7 +3727,7 @@
       if (frame === 'desktopWindow') {
         const ow = 1200, oh = 1320;
         out.width = ow; out.height = oh;
-        ctx = out.getContext('2d');
+        ctx = applyFrameFontOverride(out.getContext('2d'));
 
         // Optional transparent backdrop or soft studio gray dot-grid
         if (transparentBg) {
@@ -3884,7 +4001,7 @@
       if (frame === 'scrapbookPolaroid') {
         const ow = 1160, oh = 1160;
         out.width = ow; out.height = oh;
-        ctx = out.getContext('2d');
+        ctx = applyFrameFontOverride(out.getContext('2d'));
 
         // Optional transparent backdrop or warm cream-white dot-grid paper
         if (transparentBg) {
@@ -4064,7 +4181,7 @@
         const foot = Math.round(Math.max(h * 0.16, 110));
         out.width = w + pad * 2;
         out.height = h + pad + foot;
-        ctx = out.getContext('2d');
+        ctx = applyFrameFontOverride(out.getContext('2d'));
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, out.width, out.height);
         drawFramedArtwork(ctx, srcCanvas, pad, pad, w, h, 4, false);
@@ -4080,7 +4197,7 @@
       if (frame === 'doublePolaroid') {
         const ow = Math.round(w * 1.44), oh = Math.round(h * 1.26);
         out.width = ow; out.height = oh;
-        ctx = out.getContext('2d');
+        ctx = applyFrameFontOverride(out.getContext('2d'));
         if (transparentBg) {
           ctx.clearRect(0, 0, ow, oh);
         } else {
@@ -4132,7 +4249,7 @@
         const screenRad = Math.max(8, outerRad - bezel);
         out.width = w + bezel * 2;
         out.height = h + bezel * 2;
-        ctx = out.getContext('2d');
+        ctx = applyFrameFontOverride(out.getContext('2d'));
 
         // Sleek dark anodized frame shell with subtle inner rim
         ctx.fillStyle = '#18181b';
@@ -4252,7 +4369,7 @@
         const footH = Math.round(Math.max(w * 0.10, 76));
         out.width = pad * 2 + w + gap + rightW;
         out.height = pad * 2 + h + footH;
-        ctx = out.getContext('2d');
+        ctx = applyFrameFontOverride(out.getContext('2d'));
         ctx.fillStyle = '#f8f8f9'; ctx.fillRect(0, 0, out.width, out.height);
         drawFramedArtwork(ctx, srcCanvas, pad, pad, w, h, 14, false);
         const cellH = Math.round((h - gap) / 2), rx = pad + w + gap;
@@ -4271,7 +4388,7 @@
       if (frame === 'magazineCover') {
         const ps = Math.round(w * 0.075), pt = Math.round(w * 0.135), pb = Math.round(w * 0.145);
         out.width = w + ps * 2; out.height = h + pt + pb;
-        ctx = out.getContext('2d');
+        ctx = applyFrameFontOverride(out.getContext('2d'));
         ctx.fillStyle = '#fbfaf8'; ctx.fillRect(0, 0, out.width, out.height);
         ctx.fillStyle = '#18181b'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
         ctx.font = `700 ${Math.round(w * 0.068)}px Georgia, serif`;
@@ -4292,7 +4409,7 @@
       if (frame === 'galleryMatte') {
         const outer = Math.round(w * 0.032), mat = Math.round(w * 0.10), bot = Math.round(w * 0.15);
         out.width = w + (outer + mat) * 2; out.height = h + outer * 2 + mat + bot;
-        ctx = out.getContext('2d');
+        ctx = applyFrameFontOverride(out.getContext('2d'));
         ctx.fillStyle = '#18181b'; ctx.fillRect(0, 0, out.width, out.height);
         ctx.fillStyle = '#f5f4f0'; ctx.fillRect(outer, outer, out.width - outer * 2, out.height - outer * 2);
         const ax = outer + mat, ay = outer + mat;
@@ -4314,7 +4431,7 @@
       if (frame === 'snsCard') {
         const pad = Math.round(w * 0.05), hh = Math.round(w * 0.11), fh = Math.round(w * 0.13);
         out.width = w + pad * 2; out.height = h + hh + fh + pad;
-        ctx = out.getContext('2d');
+        ctx = applyFrameFontOverride(out.getContext('2d'));
         ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, out.width, out.height);
         const ar = Math.round(hh * 0.30);
         ctx.save(); ctx.beginPath(); ctx.arc(pad + ar, hh * 0.55, ar, 0, Math.PI * 2); ctx.clip();
@@ -4357,7 +4474,7 @@
 
         out.width = cw;
         out.height = ch;
-        ctx = out.getContext('2d');
+        ctx = applyFrameFontOverride(out.getContext('2d'));
         const packTrans = (typeof pack.transparentBg === 'boolean') ? (pack.transparentBg && transparentBg) : transparentBg;
         if (!packTrans) {
           ctx.fillStyle = (orientCfg && orientCfg.background) || pack.background || '#ffffff';
@@ -6082,11 +6199,11 @@
     bindVal('stitchRadius', 'stitchRadiusVal', 'px', v => state.stitch.radius = Number(v));
 
     [
-      'wmEnabled', 'wmBlendMode', 'wmText', 'wmSubText', 'wmStyle', 'wmColorMode',
+      'wmEnabled', 'wmBlendMode', 'wmText', 'wmSubText', 'wmFont', 'wmStyle', 'wmColorMode',
       'customWmLayout', 'customWmCombine', 'customWmTintEnabled', 'customWmColor', 'customWmSourceBg',
       'stampType', 'stampPos', 'patEnabled', 'patBlendMode', 'patType',
       'customPatLayout', 'customPatTintEnabled', 'customPatColor', 'customPatSourceBg',
-      'eraseIncludePattern', 'frameType', 'frameCaption', 'frameTilt', 'frameTransparentBg', 'exportFormat'
+      'eraseIncludePattern', 'frameType', 'frameCaption', 'frameFont', 'frameTilt', 'frameTransparentBg', 'exportFormat'
     ].forEach(id => {
       $(id).addEventListener('change', renderPreview);
       if ($(id).type === 'text') $(id).addEventListener('input', renderPreview);
@@ -6590,7 +6707,9 @@
           'nai-diffusion-4-5-full': 'V4.5 Full',
           'nai-diffusion-4-5-curated': 'V4.5 Curated'
         };
-        $('studioModelBadge').textContent = badgeMap[m] || m;
+        const shortModelLabel = badgeMap[m] || m;
+        $('studioModelBadge').textContent = shortModelLabel;
+        if ($('studioBarModelPill')) $('studioBarModelPill').textContent = shortModelLabel;
 
         if (med) {
           $('studioModelHint').textContent = 'V5 Medium 省额档：官方固定 14 步 + Euler Ancestral，不发送负向词和 Rescale（可用 -3::标签:: 替代负向词）。';
@@ -9328,20 +9447,77 @@
         });
       }
 
-      // ---- Fullscreen Gallery Lightbox Viewer (swipe left/right, keyboard, quick actions) ----
+      // ---- Fullscreen Gallery & Preview Lightbox Viewer (pinch zoom, pan, double-tap, swipe, zero page scroll) ----
       let lbIndex = -1;
-      let lbMode = 'all'; // 'all' | 'recipes'
+      let lbMode = 'all'; // 'all' | 'recipes' | 'preview'
+      let lbZoom = 1;
+      let lbPanX = 0;
+      let lbPanY = 0;
 
       function getLbList() {
         return lbMode === 'recipes' ? studioState.recipeItems : studioState.galleryItems;
       }
 
-      function updateLightboxView() {
-        const items = getLbList();
-        if (!items.length || lbIndex < 0) {
-          $('galleryLightboxModal').classList.add('hidden');
+      function clampLbPan() {
+        const stage = $('lbStage');
+        const img = $('lbImg');
+        if (!stage || !img || lbZoom <= 1.01) {
+          lbPanX = 0;
+          lbPanY = 0;
           return;
         }
+        const sw = stage.clientWidth || 1;
+        const sh = stage.clientHeight || 1;
+        const iw = img.offsetWidth || sw;
+        const ih = img.offsetHeight || sh;
+        const maxX = Math.max(0, (iw * lbZoom - sw) / 2 + 40);
+        const maxY = Math.max(0, (ih * lbZoom - sh) / 2 + 40);
+        lbPanX = Math.max(-maxX, Math.min(maxX, lbPanX));
+        lbPanY = Math.max(-maxY, Math.min(maxY, lbPanY));
+      }
+
+      function applyLbTransform(animated = false) {
+        const img = $('lbImg');
+        if (!img) return;
+        clampLbPan();
+        img.style.transition = animated ? 'transform 0.18s ease-out' : 'none';
+        img.style.transform = `translate3d(${lbPanX}px, ${lbPanY}px, 0) scale(${lbZoom})`;
+        img.style.cursor = lbZoom > 1.02 ? 'grab' : 'zoom-in';
+        const resetBtn = $('btnLbResetZoom');
+        if (resetBtn) {
+          const zoomed = lbZoom > 1.02;
+          resetBtn.classList.toggle('hidden', !zoomed);
+          if (zoomed) resetBtn.textContent = `${Math.round(lbZoom * 100)}% · 复位`;
+        }
+      }
+
+      function resetLbZoom(animated = false) {
+        lbZoom = 1;
+        lbPanX = 0;
+        lbPanY = 0;
+        applyLbTransform(animated);
+      }
+
+      function updateLightboxView() {
+        const isPrev = lbMode === 'preview';
+        const items = isPrev ? [] : getLbList();
+        if (!isPrev && (!items.length || lbIndex < 0)) {
+          closeGalleryLightbox();
+          return;
+        }
+        resetLbZoom(false);
+        const galleryBtns = ['btnLbToggleSel', 'btnLbProtect', 'btnLbInsertPrompt', 'btnLbSaveRecipe', 'btnLbMeta', 'btnLbDownload', 'btnLbDelete'];
+        if (isPrev) {
+          $('lbCounter').textContent = '高清预览';
+          $('btnLbPrev').classList.add('hidden');
+          $('btnLbNext').classList.add('hidden');
+          galleryBtns.forEach(id => { if ($(id)) $(id).classList.add('hidden'); });
+          if ($('lbPreviewHint')) $('lbPreviewHint').classList.remove('hidden');
+          return;
+        }
+        if ($('lbPreviewHint')) $('lbPreviewHint').classList.add('hidden');
+        $('btnLbPrev').classList.remove('hidden');
+        $('btnLbNext').classList.remove('hidden');
         if (lbIndex >= items.length) lbIndex = items.length - 1;
         const item = items[lbIndex];
         const isRec = lbMode === 'recipes';
@@ -9351,12 +9527,14 @@
           ? (item.scenePrompt || '').slice(0, 60)
           : (item.seed ? `${item.model} · Seed: ${item.seed}` : (item.model || ''));
         const lbImg = $('lbImg');
-        lbImg.style.transform = 'translateX(0px)';
         lbImg.src = isRec ? (item.thumb || '') : item.dataUrl;
         $('btnLbToggleSel').classList.toggle('hidden', isRec);
         $('btnLbProtect').classList.toggle('hidden', isRec);
         if ($('btnLbInsertPrompt')) $('btnLbInsertPrompt').classList.toggle('hidden', !isRec);
+        if ($('btnLbSaveRecipe')) $('btnLbSaveRecipe').classList.remove('hidden');
+        if ($('btnLbMeta')) $('btnLbMeta').classList.remove('hidden');
         $('btnLbDownload').classList.toggle('hidden', isRec);
+        if ($('btnLbDelete')) $('btnLbDelete').classList.remove('hidden');
         if ($('lbSaveRecipeLabel')) $('lbSaveRecipeLabel').textContent = isRec ? '编辑词' : '存提示词';
         if (!isRec) {
           const isSel = studioState.gallerySelectedIds.has(item.id);
@@ -9375,14 +9553,36 @@
         lbIndex = Math.max(0, Math.min(items.length - 1, index));
         updateLightboxView();
         $('galleryLightboxModal').classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+      }
+
+      function openPreviewFullscreenLightbox() {
+        const srcC = ($('previewCanvas') && !$('previewCanvas').classList.contains('hidden') && $('previewCanvas').width > 0)
+          ? $('previewCanvas')
+          : $('mobilePipCanvas');
+        if (!srcC || !srcC.width || !srcC.height) {
+          showToast('当前还没有可预览的图片哦');
+          return;
+        }
+        lbMode = 'preview';
+        lbIndex = -1;
+        $('lbTitle').textContent = state.workMode === 'stitch' ? '拼图实时预览' : (state.images[state.currentIdx]?.name || '加工实时预览');
+        $('lbSubtitle').textContent = `${srcC.width} × ${srcC.height} px · 双指可自由缩放细节`;
+        $('lbImg').src = srcC.toDataURL('image/png');
+        updateLightboxView();
+        $('galleryLightboxModal').classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
       }
 
       function closeGalleryLightbox() {
         $('galleryLightboxModal').classList.add('hidden');
+        document.body.style.overflow = '';
+        resetLbZoom(false);
         lbIndex = -1;
       }
 
       function stepGalleryLightbox(delta) {
+        if (lbMode === 'preview') return;
         const len = getLbList().length;
         if (len <= 1) return;
         lbIndex = (lbIndex + delta + len) % len;
@@ -9390,43 +9590,197 @@
       }
 
       $('btnLbClose').onclick = closeGalleryLightbox;
+      if ($('btnLbResetZoom')) $('btnLbResetZoom').onclick = (e) => { e.stopPropagation(); resetLbZoom(true); };
+      if ($('btnPipFullscreen')) $('btnPipFullscreen').onclick = (e) => { e.stopPropagation(); openPreviewFullscreenLightbox(); };
       $('btnLbPrev').onclick = (e) => { e.stopPropagation(); stepGalleryLightbox(-1); };
       $('btnLbNext').onclick = (e) => { e.stopPropagation(); stepGalleryLightbox(1); };
 
-      // Touch swipe left/right on #lbStage
-      let lbTouchStartX = 0;
-      let lbTouchStartY = 0;
-      let lbSwiping = false;
+      // Pinch-to-zoom, 1-finger pan (when zoomed), 1-finger swipe (when 1x), double-tap zoom, mouse wheel/drag
       const lbStage = $('lbStage');
-      lbStage.addEventListener('touchstart', (e) => {
-        if (e.touches.length !== 1) { lbSwiping = false; return; }
-        lbTouchStartX = e.touches[0].clientX;
-        lbTouchStartY = e.touches[0].clientY;
-        lbSwiping = true;
-      }, { passive: true });
-      lbStage.addEventListener('touchmove', (e) => {
-        if (!lbSwiping || e.touches.length !== 1) return;
-        const dx = e.touches[0].clientX - lbTouchStartX;
-        const dy = e.touches[0].clientY - lbTouchStartY;
-        if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 10) {
-          $('lbImg').style.transform = `translateX(${Math.max(-90, Math.min(90, dx * 0.45))}px)`;
-        }
-      }, { passive: true });
-      lbStage.addEventListener('touchend', (e) => {
-        if (!lbSwiping) return;
-        lbSwiping = false;
-        const t = e.changedTouches && e.changedTouches[0];
-        if (!t) return;
-        const dx = t.clientX - lbTouchStartX;
-        const dy = t.clientY - lbTouchStartY;
-        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-          stepGalleryLightbox(dx < 0 ? 1 : -1);
+      let lbGesture = {
+        mode: 'none', // 'swipe' | 'pan' | 'pinch'
+        startX: 0, startY: 0,
+        origPanX: 0, origPanY: 0,
+        startDist: 1, startZoom: 1,
+        midX: 0, midY: 0,
+        lastTapTime: 0, lastTapX: 0, lastTapY: 0,
+        moved: false
+      };
+
+      const toggleLbDoubleTapZoom = (clientX, clientY) => {
+        if (lbZoom > 1.05) {
+          resetLbZoom(true);
         } else {
-          $('lbImg').style.transform = 'translateX(0px)';
+          const rect = lbStage.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const targetZoom = 2.5;
+          lbPanX = (cx - clientX) * (targetZoom - 1);
+          lbPanY = (cy - clientY) * (targetZoom - 1);
+          lbZoom = targetZoom;
+          applyLbTransform(true);
         }
-      }, { passive: true });
+      };
+
+      lbStage.addEventListener('touchstart', (e) => {
+        if (e.target && e.target.closest('button')) return;
+        if (e.touches.length === 2) {
+          e.preventDefault();
+          const [t1, t2] = e.touches;
+          lbGesture.mode = 'pinch';
+          lbGesture.moved = true;
+          lbGesture.startDist = Math.max(10, Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY));
+          lbGesture.startZoom = lbZoom;
+          lbGesture.origPanX = lbPanX;
+          lbGesture.origPanY = lbPanY;
+          lbGesture.midX = (t1.clientX + t2.clientX) / 2;
+          lbGesture.midY = (t1.clientY + t2.clientY) / 2;
+        } else if (e.touches.length === 1) {
+          const t = e.touches[0];
+          lbGesture.startX = t.clientX;
+          lbGesture.startY = t.clientY;
+          lbGesture.origPanX = lbPanX;
+          lbGesture.origPanY = lbPanY;
+          lbGesture.moved = false;
+          lbGesture.mode = lbZoom > 1.02 ? 'pan' : 'swipe';
+        }
+      }, { passive: false });
+
+      lbStage.addEventListener('touchmove', (e) => {
+        if (e.target && e.target.closest('button')) return;
+        e.preventDefault(); // Always prevent background page scroll inside lightbox
+        if (e.touches.length === 2) {
+          const [t1, t2] = e.touches;
+          if (lbGesture.mode !== 'pinch') {
+            lbGesture.mode = 'pinch';
+            lbGesture.startDist = Math.max(10, Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY));
+            lbGesture.startZoom = lbZoom;
+            lbGesture.origPanX = lbPanX;
+            lbGesture.origPanY = lbPanY;
+            lbGesture.midX = (t1.clientX + t2.clientX) / 2;
+            lbGesture.midY = (t1.clientY + t2.clientY) / 2;
+          }
+          const dist = Math.max(10, Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY));
+          const curMidX = (t1.clientX + t2.clientX) / 2;
+          const curMidY = (t1.clientY + t2.clientY) / 2;
+          const nextZoom = Math.max(1, Math.min(5, lbGesture.startZoom * (dist / lbGesture.startDist)));
+          const rect = lbStage.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const ratio = nextZoom / lbGesture.startZoom;
+          lbZoom = nextZoom;
+          lbPanX = (curMidX - cx) - ((lbGesture.midX - cx) - lbGesture.origPanX) * ratio;
+          lbPanY = (curMidY - cy) - ((lbGesture.midY - cy) - lbGesture.origPanY) * ratio;
+          lbGesture.moved = true;
+          applyLbTransform(false);
+        } else if (e.touches.length === 1) {
+          const t = e.touches[0];
+          const dx = t.clientX - lbGesture.startX;
+          const dy = t.clientY - lbGesture.startY;
+          if (Math.hypot(dx, dy) > 6) lbGesture.moved = true;
+          if (lbGesture.mode === 'pan') {
+            lbPanX = lbGesture.origPanX + dx;
+            lbPanY = lbGesture.origPanY + dy;
+            applyLbTransform(false);
+          } else if (lbGesture.mode === 'swipe' && lbMode !== 'preview' && getLbList().length > 1) {
+            if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 10) {
+              $('lbImg').style.transition = 'none';
+              $('lbImg').style.transform = `translate3d(${Math.max(-95, Math.min(95, dx * 0.45))}px, 0, 0)`;
+            }
+          }
+        }
+      }, { passive: false });
+
+      lbStage.addEventListener('touchend', (e) => {
+        if (e.target && e.target.closest('button')) return;
+        if (lbGesture.mode === 'pinch') {
+          if (e.touches.length === 1 && lbZoom > 1.02) {
+            lbGesture.mode = 'pan';
+            lbGesture.startX = e.touches[0].clientX;
+            lbGesture.startY = e.touches[0].clientY;
+            lbGesture.origPanX = lbPanX;
+            lbGesture.origPanY = lbPanY;
+          } else {
+            lbGesture.mode = 'none';
+            if (lbZoom <= 1.04) resetLbZoom(true);
+            else applyLbTransform(true);
+          }
+          return;
+        }
+        const t = e.changedTouches && e.changedTouches[0];
+        if (lbGesture.mode === 'swipe' && t) {
+          const dx = t.clientX - lbGesture.startX;
+          const dy = t.clientY - lbGesture.startY;
+          if (lbMode !== 'preview' && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+            lbGesture.mode = 'none';
+            stepGalleryLightbox(dx < 0 ? 1 : -1);
+            return;
+          } else if (lbGesture.moved) {
+            applyLbTransform(true);
+          }
+        }
+        if (!lbGesture.moved && t) {
+          const now = Date.now();
+          if (now - lbGesture.lastTapTime < 280 && Math.hypot(t.clientX - lbGesture.lastTapX, t.clientY - lbGesture.lastTapY) < 40) {
+            lbGesture.lastTapTime = 0;
+            toggleLbDoubleTapZoom(t.clientX, t.clientY);
+          } else {
+            lbGesture.lastTapTime = now;
+            lbGesture.lastTapX = t.clientX;
+            lbGesture.lastTapY = t.clientY;
+          }
+        }
+        lbGesture.mode = 'none';
+      }, { passive: false });
+
+      // Desktop wheel zoom + double-click + mouse drag when zoomed
+      lbStage.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+        const nextZoom = Math.max(1, Math.min(5, lbZoom * factor));
+        if (nextZoom <= 1.02) {
+          resetLbZoom(false);
+        } else {
+          const rect = lbStage.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const ratio = nextZoom / lbZoom;
+          lbPanX = (e.clientX - cx) - ((e.clientX - cx) - lbPanX) * ratio;
+          lbPanY = (e.clientY - cy) - ((e.clientY - cy) - lbPanY) * ratio;
+          lbZoom = nextZoom;
+          applyLbTransform(false);
+        }
+      }, { passive: false });
+
+      let lbMousePan = false;
+      lbStage.addEventListener('mousedown', (e) => {
+        if (e.target && e.target.closest('button')) return;
+        if (lbZoom <= 1.02) return;
+        e.preventDefault();
+        lbMousePan = true;
+        lbGesture.startX = e.clientX;
+        lbGesture.startY = e.clientY;
+        lbGesture.origPanX = lbPanX;
+        lbGesture.origPanY = lbPanY;
+        $('lbImg').style.cursor = 'grabbing';
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!lbMousePan) return;
+        lbPanX = lbGesture.origPanX + (e.clientX - lbGesture.startX);
+        lbPanY = lbGesture.origPanY + (e.clientY - lbGesture.startY);
+        applyLbTransform(false);
+      });
+      window.addEventListener('mouseup', () => {
+        if (!lbMousePan) return;
+        lbMousePan = false;
+        applyLbTransform(false);
+      });
+      lbStage.addEventListener('dblclick', (e) => {
+        if (e.target && e.target.closest('button')) return;
+        toggleLbDoubleTapZoom(e.clientX, e.clientY);
+      });
       lbStage.addEventListener('click', (e) => {
-        if (e.target === lbStage) closeGalleryLightbox();
+        if (e.target === lbStage && lbZoom <= 1.02) closeGalleryLightbox();
       });
 
       // Keyboard navigation when lightbox is open
@@ -10725,6 +11079,50 @@
         if (menu && !menu.classList.contains('hidden') && tagAcTarget) positionTagAcMenu(tagAcTarget);
       });
       attachTagAutocomplete($('studioPrompt'), false);
+      if ($('promptExpandTextarea')) {
+        attachTagAutocomplete($('promptExpandTextarea'), false);
+        const updatePromptExpandMeta = () => {
+          const val = $('promptExpandTextarea').value.trim();
+          const tags = val ? val.split(/[,，\n]+/).map(s => s.trim()).filter(Boolean).length : 0;
+          if ($('promptExpandMeta')) $('promptExpandMeta').textContent = `${tags} 词 · ${val.length} 字`;
+        };
+        const closePromptExpandModal = () => {
+          if ($('promptExpandModal')) $('promptExpandModal').classList.add('hidden');
+        };
+        if ($('btnExpandStudioPrompt')) {
+          $('btnExpandStudioPrompt').onclick = () => {
+            $('promptExpandTextarea').value = $('studioPrompt').value;
+            updatePromptExpandMeta();
+            $('promptExpandModal').classList.remove('hidden');
+            setTimeout(() => $('promptExpandTextarea').focus(), 30);
+          };
+        }
+        $('promptExpandTextarea').addEventListener('input', () => {
+          $('studioPrompt').value = $('promptExpandTextarea').value;
+          updatePromptExpandMeta();
+          saveStudioStorage();
+        });
+        if ($('btnPromptExpandClear')) {
+          $('btnPromptExpandClear').onclick = () => {
+            $('promptExpandTextarea').value = '';
+            $('studioPrompt').value = '';
+            updatePromptExpandMeta();
+            saveStudioStorage();
+            $('promptExpandTextarea').focus();
+          };
+        }
+        if ($('btnPromptExpandDone')) $('btnPromptExpandDone').onclick = closePromptExpandModal;
+        if ($('promptExpandModal')) {
+          $('promptExpandModal').addEventListener('click', (ev) => {
+            if (ev.target === $('promptExpandModal')) closePromptExpandModal();
+          });
+        }
+        document.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Escape' && $('promptExpandModal') && !$('promptExpandModal').classList.contains('hidden')) {
+            closePromptExpandModal();
+          }
+        });
+      }
       attachTagAutocomplete($('studioUc'), true);
 
       // Boot Studio
