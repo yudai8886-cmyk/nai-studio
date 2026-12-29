@@ -11678,7 +11678,11 @@
         jp.packs.forEach(p => {
           const isAct = sel && sel.value === 'pack:' + p.id;
           const row = document.createElement('div');
-          row.className = `flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border cursor-pointer transition ${isAct ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-100 dark:bg-zinc-800' : 'ui-border hover:border-zinc-400'}`;
+          row.className = `flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg border cursor-pointer transition ${isAct ? 'ui-subcard' : 'ui-border hover:border-zinc-400'}`;
+          if (isAct) {
+            row.style.borderColor = 'var(--text-primary)';
+            row.style.boxShadow = '0 0 0 1px var(--text-primary)';
+          }
           const info = document.createElement('div');
           info.className = 'min-w-0 flex-1';
           const slotCnt = Array.isArray(p.slots) ? p.slots.length : 0;
