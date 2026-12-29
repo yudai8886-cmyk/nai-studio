@@ -1391,7 +1391,9 @@
         </div>
         <button id="btnClosePickerModal" type="button" class="ui-btn px-2.5 py-1 rounded-lg text-xs">✕</button>
       </div>
-      <div id="pickerGrid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5 overflow-y-auto pr-1 min-h-[200px]"></div>
+      <div class="flex-1 min-h-[200px] overflow-y-auto pr-1" style="-webkit-overflow-scrolling: touch;">
+        <div id="pickerGrid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5 content-start"></div>
+      </div>
       <div class="flex items-center justify-between gap-2 pt-2 border-t ui-divider">
         <span id="pickerSelInfo" class="text-[11px] ui-text-muted">已选 0 张</span>
         <div class="flex items-center gap-2">
@@ -10142,6 +10144,19 @@
         $('galleryPickerModal').classList.remove('hidden');
       }
 
+      function syncPickerSelectionUI() {
+        const grid = $('pickerGrid');
+        $('pickerSelInfo').textContent = `已选 ${studioState.pickerSelectedIds.size} 张`;
+        if (!grid) return;
+        grid.querySelectorAll('button[data-picker-id]').forEach(cell => {
+          const id = cell.dataset.pickerId;
+          const isSel = studioState.pickerSelectedIds.has(id);
+          cell.className = `relative block w-full aspect-square rounded-lg overflow-hidden border transition ${isSel ? 'ring-2 ring-zinc-900 dark:ring-white border-transparent' : 'ui-divider'}`;
+          const mark = cell.querySelector('.picker-check-mark');
+          if (mark) mark.classList.toggle('hidden', !isSel);
+        });
+      }
+
       function renderPickerGrid() {
         const grid = $('pickerGrid');
         grid.innerHTML = '';
@@ -10154,23 +10169,19 @@
           const isSel = studioState.pickerSelectedIds.has(item.id);
           const cell = document.createElement('button');
           cell.type = 'button';
-          cell.className = `relative aspect-square rounded-lg overflow-hidden border transition ${isSel ? 'ring-2 ring-zinc-900 dark:ring-white border-transparent' : 'ui-divider'}`;
-          cell.innerHTML = `<img src="${item.dataUrl}" class="w-full h-full object-cover" />`;
-          if (isSel) {
-            const mark = document.createElement('span');
-            mark.className = 'absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 text-[11px] font-bold flex items-center justify-center';
-            mark.textContent = '✓';
-            cell.appendChild(mark);
-          }
+          cell.dataset.pickerId = String(item.id);
+          cell.className = `relative block w-full aspect-square rounded-lg overflow-hidden border transition ${isSel ? 'ring-2 ring-zinc-900 dark:ring-white border-transparent' : 'ui-divider'}`;
+          cell.innerHTML = `<img src="${item.dataUrl}" loading="lazy" class="block w-full h-full object-cover" /><span class="picker-check-mark ${isSel ? '' : 'hidden'} absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 text-[11px] font-bold flex items-center justify-center">✓</span>`;
           cell.onclick = () => {
+            const curSel = studioState.pickerSelectedIds.has(item.id);
             if (studioState.pickerMulti) {
-              if (isSel) studioState.pickerSelectedIds.delete(item.id);
+              if (curSel) studioState.pickerSelectedIds.delete(item.id);
               else studioState.pickerSelectedIds.add(item.id);
             } else {
               studioState.pickerSelectedIds.clear();
               studioState.pickerSelectedIds.add(item.id);
             }
-            renderPickerGrid();
+            syncPickerSelectionUI();
           };
           grid.appendChild(cell);
         });
