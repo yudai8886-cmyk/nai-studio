@@ -5908,16 +5908,29 @@
       const fmt = $('exportFormat').value;
       const scale = Number($('exportScale').value);
       const ext = fmt === 'image/png' ? 'png' : (fmt === 'image/webp' ? 'webp' : 'jpg');
+      const activePackForExport = (window.__packSlotState && window.__packSlotState.getActivePack()) || null;
+      const isMultiImgPackExport = !!(activePackForExport && (() => {
+        const baseSlots = window.__packSlotState.getBaseSlots(activePackForExport);
+        return baseSlots.length > 1 || baseSlots.some(s => s && (s.source === 'index' || s.source === 'secondary'));
+      })());
+
       const targets = state.workMode === 'stitch'
         ? (() => {
             const stitched = renderStitchCanvas(true);
             const skipWrap = state.stitch.layout === 'free' && ($('frameType').value === 'customPng' || $('frameType').value.startsWith('pack:'));
             return [{ name: `NAI_Stitch_${Date.now()}.${ext}`, canvas: skipWrap ? stitched : applyFrame(stitched) }];
           })()
-        : state.images.map(item => ({
-            name: item.name.replace(/\.[^.]+$/, '') + `_protected.${ext}`,
-            canvas: applyFrame(renderProtectedSingle(item, true)),
-          }));
+        : (isMultiImgPackExport
+            ? (() => {
+                const curItem = state.images[state.currentIndex] || state.images[0];
+                return curItem
+                  ? [{ name: `NAI_Cover_${Date.now()}.${ext}`, canvas: applyFrame(renderProtectedSingle(curItem, true)) }]
+                  : [];
+              })()
+            : state.images.map(item => ({
+                name: item.name.replace(/\.[^.]+$/, '') + `_protected.${ext}`,
+                canvas: applyFrame(renderProtectedSingle(item, true)),
+              })));
 
       const out = [];
       for (const t of targets) {
