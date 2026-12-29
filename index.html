@@ -704,16 +704,23 @@
           V5 Full：支持多角色分槽、自然语言、Precise Reference（含服装参考）及原生透明底。
         </div>
 
-        <!-- Artist / Style Presets -->
-        <div class="flex flex-col gap-1.5">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <span class="text-xs font-medium ui-text-primary">画师串 / 风格预设</span>
-              <span class="text-[10px] ui-text-muted ml-1">点选激活，生图时自动组合</span>
+        <!-- Artist / Style Presets (Collapsible) -->
+        <div id="artistPresetSection" class="ui-subcard p-2.5 flex flex-col gap-2">
+          <div id="artistPresetHeader" role="button" tabindex="0" aria-expanded="false" class="flex items-center justify-between gap-2 cursor-pointer select-none">
+            <div class="flex items-center gap-1.5 min-w-0 flex-1">
+              <svg class="w-3.5 h-3.5 ui-text-secondary shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="13" cy="8.5" r="1" fill="currentColor"/><circle cx="16" cy="11.5" r="1" fill="currentColor"/><path d="M14.5 16.5a2 2 0 0 1-2.5 2c-1.5-.3-2-1.8-1-2.8"/></svg>
+              <span class="text-xs font-medium ui-text-primary shrink-0">画师串 / 风格预设</span>
+              <span id="artistPresetSummaryBadge" class="text-[10px] px-1.5 py-0.5 rounded-md ui-badge-neutral truncate">未选</span>
             </div>
-            <button id="btnAddArtistPreset" type="button" class="ui-btn px-2 py-0.5 rounded text-[11px] shrink-0">+ 新增预设</button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button id="btnAddArtistPreset" type="button" class="ui-btn px-2 py-0.5 rounded text-[11px] shrink-0">+ 新增</button>
+              <svg id="artistPresetChevron" class="w-3.5 h-3.5 ui-text-muted transition-transform duration-150 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </div>
           </div>
-          <div id="artistPresetList" class="flex flex-col gap-2"></div>
+          <div id="artistPresetCollapseBody" class="hidden flex flex-col gap-2 pt-2 border-t ui-divider">
+            <div class="text-[10px] ui-text-muted">点选激活，生图时自动组合；收起后防误触</div>
+            <div id="artistPresetList" class="flex flex-col gap-2"></div>
+          </div>
         </div>
 
         <!-- Base Prompt -->
@@ -6202,6 +6209,7 @@
         artistPresets: JSON.parse(JSON.stringify(defaultArtists)),
         activeArtistIds: [],
         textLang: 'zh',
+        artistCollapsed: true,
         libraryViewMode: '2col',
         galleryViewMode: '2col',
         charCards: JSON.parse(JSON.stringify(defaultChars)),
@@ -6454,6 +6462,7 @@
             if (d.textEnabled != null && $('studioTextToggle')) $('studioTextToggle').checked = !!d.textEnabled;
             if (d.textLang && ['zh', 'en', 'ja'].includes(d.textLang)) studioState.textLang = d.textLang;
             if (typeof d.textContent === 'string' && $('studioTextContent')) $('studioTextContent').value = d.textContent;
+            if (typeof d.artistCollapsed === 'boolean') studioState.artistCollapsed = d.artistCollapsed;
             if (['2col', '4col', 'capsule'].includes(d.libraryViewMode)) studioState.libraryViewMode = d.libraryViewMode;
             if (['2col', '4col', 'capsule'].includes(d.galleryViewMode)) studioState.galleryViewMode = d.galleryViewMode;
           }
@@ -6490,6 +6499,7 @@
               textEnabled: $('studioTextToggle') ? $('studioTextToggle').checked : false,
               textLang: studioState.textLang || 'zh',
               textContent: $('studioTextContent') ? $('studioTextContent').value : '',
+              artistCollapsed: studioState.artistCollapsed !== false,
               libraryViewMode: studioState.libraryViewMode || '2col',
               galleryViewMode: studioState.galleryViewMode || '2col'
             }
@@ -6867,7 +6877,49 @@
         };
       }
 
+      function syncArtistCollapseUI() {
+        const body = $('artistPresetCollapseBody');
+        const header = $('artistPresetHeader');
+        const chevron = $('artistPresetChevron');
+        const badge = $('artistPresetSummaryBadge');
+        const collapsed = studioState.artistCollapsed !== false;
+        if (body) body.classList.toggle('hidden', collapsed);
+        if (header) header.setAttribute('aria-expanded', String(!collapsed));
+        if (chevron) chevron.classList.toggle('rotate-180', !collapsed);
+        if (badge) {
+          const active = studioState.activeArtistIds
+            .map(id => studioState.artistPresets.find(x => x.id === id))
+            .filter(Boolean);
+          if (active.length === 1) {
+            badge.textContent = `已选：${active[0].name}`;
+            badge.className = 'text-[10px] px-1.5 py-0.5 rounded-md ui-pill font-medium truncate';
+          } else if (active.length > 1) {
+            badge.textContent = `已选 ${active.length} 个 · ${active.map(a => a.name).join(' + ')}`;
+            badge.className = 'text-[10px] px-1.5 py-0.5 rounded-md ui-pill font-medium truncate';
+          } else {
+            badge.textContent = studioState.artistPresets.length ? `未选 · 共 ${studioState.artistPresets.length} 个` : '暂无';
+            badge.className = 'text-[10px] px-1.5 py-0.5 rounded-md ui-badge-neutral truncate';
+          }
+        }
+      }
+
+      if ($('artistPresetHeader')) {
+        const toggleArtistCollapse = () => {
+          studioState.artistCollapsed = !(studioState.artistCollapsed !== false);
+          syncArtistCollapseUI();
+          saveStudioStorage();
+        };
+        $('artistPresetHeader').onclick = toggleArtistCollapse;
+        $('artistPresetHeader').onkeydown = (ev) => {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            toggleArtistCollapse();
+          }
+        };
+      }
+
       function renderArtistPresets() {
+        syncArtistCollapseUI();
         const list = $('artistPresetList');
         list.innerHTML = '';
         if (!studioState.artistPresets.length) {
@@ -7003,7 +7055,7 @@
           }
         });
       };
-      $('btnAddArtistPreset').onclick = () => openArtistModal(null);
+      $('btnAddArtistPreset').onclick = (ev) => { ev.stopPropagation(); openArtistModal(null); };
       $('btnCloseArtistModal').onclick = () => $('artistModal').classList.add('hidden');
       $('btnCancelArtistModal').onclick = () => $('artistModal').classList.add('hidden');
       $('btnSaveArtistModal').onclick = () => {
@@ -8558,7 +8610,6 @@
         if (!el) return;
         el.addEventListener('change', saveStudioStorage);
         if (el.tagName === 'TEXTAREA' || el.type === 'text') el.addEventListener('input', () => {
-          if (id === 'studioPrompt' || id === 'studioUc') renderArtistPresets();
           saveStudioStorage();
         });
       });
@@ -9895,6 +9946,8 @@
       };
 
       function renderLibraryPage() {
+        const lw = $('libraryWorkspace');
+        if (lw && lw.classList.contains('hidden')) return;
         $('libCountArtist').textContent = String(studioState.artistPresets.length);
         $('libCountChar').textContent = String(studioState.charCards.length);
         $('libCountVibe').textContent = String(studioState.vibeGroups.length);
