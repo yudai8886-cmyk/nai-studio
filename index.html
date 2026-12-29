@@ -4324,19 +4324,36 @@
         return wrapTilt(out);
       }
 
-      // ---- Imported JSON Smart Template Pack (auto-fits primary + secondary/sub-center slots) ----
+      // ---- Imported JSON Smart Template Pack (v2: adaptive portrait/landscape + frosted tear + glass slots + editorial accents) ----
       if (frame.startsWith('pack:')) {
         const packId = frame.slice(5);
         const pack = window.__jsonPackState && window.__jsonPackState.packs.find(p => p.id === packId);
         if (!pack) return srcCanvas;
-        const cw = Math.max(320, Math.min(3200, Math.round(Number(pack.width) || 1200)));
-        const ch = Math.max(320, Math.min(3200, Math.round(Number(pack.height) || 1500)));
+
+        const isLandscape = srcCanvas.width > srcCanvas.height * 1.05;
+        const orientKey = isLandscape ? 'landscape' : 'portrait';
+        const orientCfg = (pack.layouts && pack.layouts[orientKey]) ? pack.layouts[orientKey] : null;
+
+        let cw, ch;
+        if (pack.adaptiveSize) {
+          const maxEdge = Math.max(720, Math.min(2600, Math.round(Number(pack.maxEdge) || 1800)));
+          const srcW = Math.max(1, srcCanvas.width);
+          const srcH = Math.max(1, srcCanvas.height);
+          const scaleToMax = maxEdge / Math.max(srcW, srcH);
+          cw = Math.max(480, Math.round(srcW * scaleToMax));
+          ch = Math.max(480, Math.round(srcH * scaleToMax));
+        } else {
+          cw = Math.max(320, Math.min(3200, Math.round(Number((orientCfg && orientCfg.width) || pack.width) || 1200)));
+          ch = Math.max(320, Math.min(3200, Math.round(Number((orientCfg && orientCfg.height) || pack.height) || 1500)));
+        }
+        const minDim = Math.min(cw, ch);
+
         out.width = cw;
         out.height = ch;
         ctx = out.getContext('2d');
         const packTrans = (typeof pack.transparentBg === 'boolean') ? (pack.transparentBg && transparentBg) : transparentBg;
         if (!packTrans) {
-          ctx.fillStyle = pack.background || '#ffffff';
+          ctx.fillStyle = (orientCfg && orientCfg.background) || pack.background || '#ffffff';
           ctx.fillRect(0, 0, cw, ch);
         }
 
@@ -4361,40 +4378,65 @@
           return renderProtectedSingle(item, !state.compareOriginal);
         };
 
-        const slots = Array.isArray(pack.slots) ? [...pack.slots].sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0)) : [];
-        slots.forEach((slot, sIdx) => {
+        const rawSlots = (orientCfg && Array.isArray(orientCfg.slots)) ? orientCfg.slots : (Array.isArray(pack.slots) ? pack.slots : []);
+        const rawEffects = (orientCfg && Array.isArray(orientCfg.effects)) ? orientCfg.effects : (Array.isArray(pack.effects) ? pack.effects : []);
+        const rawDecors = (orientCfg && Array.isArray(orientCfg.decorations)) ? orientCfg.decorations : (Array.isArray(pack.decorations) ? pack.decorations : []);
+        const rawTexts = (orientCfg && Array.isArray(orientCfg.texts)) ? orientCfg.texts : (Array.isArray(pack.texts) ? pack.texts : []);
+
+        const drawSlot = (slot, isPrimaryControl) => {
           const sCanvas = getSlotCanvas(slot);
           if (!sCanvas) return;
           const isNorm = (Number(slot.w) <= 2 && Number(slot.h) <= 2);
-          const sx = isNorm ? Number(slot.x) * cw : Number(slot.x);
-          const sy = isNorm ? Number(slot.y) * ch : Number(slot.y);
-          const swBox = isNorm ? Number(slot.w) * cw : Number(slot.w);
-          const shBox = isNorm ? Number(slot.h) * ch : Number(slot.h);
+          let sx, sy, swBox, shBox;
+          if (slot.shape === 'circle' && isNorm) {
+            const dia = Number(slot.w) * minDim;
+            swBox = dia;
+            shBox = dia;
+            sx = Number(slot.x) * cw - dia / 2;
+            sy = Number(slot.y) * ch - dia / 2;
+          } else {
+            sx = isNorm ? Number(slot.x) * cw : Number(slot.x);
+            sy = isNorm ? Number(slot.y) * ch : Number(slot.y);
+            swBox = isNorm ? Number(slot.w) * cw : Number(slot.w);
+            shBox = isNorm ? Number(slot.h) * ch : Number(slot.h);
+          }
+
           const rad = Number(slot.radius) || 0;
           const rot = Number(slot.rot) || 0;
           const zoom = Number(slot.zoom) || 1;
           const fitMode = slot.fit === 'contain' ? 'contain' : 'cover';
           const fx = (typeof slot.focusX === 'number') ? slot.focusX : 0.5;
-          const fy = (typeof slot.focusY === 'number') ? slot.focusY : (slot.source === 'secondary' ? focusY : 0.5);
+          const fy = slot.useFaceFocus ? focusY : ((typeof slot.focusY === 'number') ? slot.focusY : (slot.source === 'secondary' ? focusY : 0.5));
 
-          // Apply user fine-tune sliders to the primary slot (slot 0)
-          const extraZoom = sIdx === 0 ? (($('frameZoom') ? Number($('frameZoom').value) : 100) / 100) : 1;
-          const extraOx = sIdx === 0 ? (($('frameOffsetX') ? Number($('frameOffsetX').value) : 0) / 100) : 0;
-          const extraOy = sIdx === 0 ? (($('frameOffsetY') ? Number($('frameOffsetY').value) : 0) / 100) : 0;
-          const extraRot = sIdx === 0 ? ($('frameRotate') ? Number($('frameRotate').value) : 0) : 0;
+          const extraZoom = isPrimaryControl ? (($('frameZoom') ? Number($('frameZoom').value) : 100) / 100) : 1;
+          const extraOx = isPrimaryControl ? (($('frameOffsetX') ? Number($('frameOffsetX').value) : 0) / 100) : 0;
+          const extraOy = isPrimaryControl ? (($('frameOffsetY') ? Number($('frameOffsetY').value) : 0) / 100) : 0;
+          const extraRot = isPrimaryControl ? ($('frameRotate') ? Number($('frameRotate').value) : 0) : 0;
+
+          const makeClipPath = (x, y, wBox, hBox, r) => {
+            ctx.beginPath();
+            if (slot.shape === 'circle') {
+              ctx.arc(x + wBox / 2, y + hBox / 2, Math.min(wBox, hBox) / 2, 0, Math.PI * 2);
+            } else if (slot.shape === 'ellipse') {
+              ctx.ellipse(x + wBox / 2, y + hBox / 2, wBox / 2, hBox / 2, 0, 0, Math.PI * 2);
+            } else {
+              frameRoundRect(ctx, x, y, wBox, hBox, r);
+            }
+          };
 
           ctx.save();
           if (slot.shadow) {
-            ctx.shadowColor = slot.shadowColor || 'rgba(0,0,0,0.18)';
-            ctx.shadowBlur = Number(slot.shadowBlur) || 18;
-            ctx.shadowOffsetY = Number(slot.shadowOffsetY) || 8;
+            ctx.shadowColor = slot.shadowColor || 'rgba(15,23,42,0.22)';
+            ctx.shadowBlur = Number(slot.shadowBlur) || Math.round(minDim * 0.022);
+            ctx.shadowOffsetX = Number(slot.shadowOffsetX) || 0;
+            ctx.shadowOffsetY = Number(slot.shadowOffsetY) || Math.round(minDim * 0.01);
           }
           ctx.translate(sx + swBox / 2, sy + shBox / 2);
           if (rot + extraRot) ctx.rotate(((rot + extraRot) * Math.PI) / 180);
 
-          if (slot.frameBg) {
-            frameRoundRect(ctx, -swBox / 2, -shBox / 2, swBox, shBox, rad);
-            ctx.fillStyle = slot.frameBg;
+          if (slot.frameBg || slot.shadow) {
+            makeClipPath(-swBox / 2, -shBox / 2, swBox, shBox, rad);
+            ctx.fillStyle = slot.frameBg || 'rgba(255,255,255,0.92)';
             ctx.fill();
           }
 
@@ -4405,7 +4447,8 @@
           const iw = Math.max(10, swBox - pad * 2);
           const ih = Math.max(10, shBox - pad * 2);
 
-          frameRoundRect(ctx, ix, iy, iw, ih, Math.max(0, rad - pad));
+          ctx.save();
+          makeClipPath(ix, iy, iw, ih, Math.max(0, rad - pad));
           ctx.clip();
 
           const imgW = sCanvas.width, imgH = sCanvas.height;
@@ -4415,6 +4458,277 @@
           const ox = ix + (iw - drawW) * fx + extraOx * Math.max(iw * 0.4, Math.abs(drawW - iw) * 0.6);
           const oy = iy + (ih - drawH) * fy + extraOy * Math.max(ih * 0.4, Math.abs(drawH - ih) * 0.6);
           ctx.drawImage(sCanvas, ox, oy, drawW, drawH);
+
+          // Optional glass lens inner sheen
+          if (slot.glassRim) {
+            const sheen = ctx.createLinearGradient(ix, iy, ix + iw, iy + ih);
+            sheen.addColorStop(0, 'rgba(255,255,255,0.34)');
+            sheen.addColorStop(0.28, 'rgba(255,255,255,0.06)');
+            sheen.addColorStop(0.75, 'rgba(255,255,255,0.0)');
+            sheen.addColorStop(1, 'rgba(255,255,255,0.18)');
+            ctx.fillStyle = sheen;
+            ctx.fillRect(ix, iy, iw, ih);
+          }
+          ctx.restore();
+
+          // Optional luminous crystal glass rim
+          if (slot.glassRim) {
+            const rimGrad = ctx.createLinearGradient(-swBox / 2, -shBox / 2, swBox / 2, shBox / 2);
+            rimGrad.addColorStop(0, 'rgba(255,255,255,0.96)');
+            rimGrad.addColorStop(0.45, 'rgba(255,255,255,0.42)');
+            rimGrad.addColorStop(0.75, 'rgba(226,232,240,0.32)');
+            rimGrad.addColorStop(1, 'rgba(255,255,255,0.88)');
+            makeClipPath(-swBox / 2 + 1.5, -shBox / 2 + 1.5, swBox - 3, shBox - 3, rad);
+            ctx.strokeStyle = rimGrad;
+            ctx.lineWidth = Math.max(2, minDim * 0.0032);
+            ctx.stroke();
+
+            makeClipPath(-swBox / 2 - 4, -shBox / 2 - 4, swBox + 8, shBox + 8, rad + 4);
+            ctx.strokeStyle = 'rgba(255,255,255,0.32)';
+            ctx.lineWidth = Math.max(1, minDim * 0.0012);
+            ctx.stroke();
+          }
+
+          ctx.restore();
+        };
+
+        const sortedSlots = [...rawSlots].sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0));
+        const baseSlots = sortedSlots.filter(s => s.layer !== 'top');
+        const topSlots = sortedSlots.filter(s => s.layer === 'top');
+
+        // 1. Draw base slots
+        baseSlots.forEach((slot, idx) => drawSlot(slot, idx === 0));
+
+        // 2. Draw procedural effects (e.g., frostedTear)
+        rawEffects.forEach((ef) => {
+          if (!ef || ef.type !== 'frostedTear') return;
+          const side = ef.side || 'left';
+          const coverage = Math.max(0.12, Math.min(0.65, Number(ef.coverage) || (isLandscape ? 0.25 : 0.31)));
+          const seedNum = Number(ef.seed) || 42;
+          const roughness = Number(ef.roughness) || 1.0;
+          const veilAlpha = (typeof ef.veilAlpha === 'number') ? ef.veilAlpha : 0.56;
+          const tint = ef.tint || '255,255,255';
+
+          // Deterministic multi-octave organic tear edge
+          const tearNoise = (t) => {
+            const p = t * Math.PI * 2;
+            const macro = Math.sin(p * 1.15 + seedNum * 0.7) * 0.42 + Math.cos(p * 2.3 + seedNum * 1.3) * 0.26;
+            const mid = Math.sin(p * 7.5 + seedNum * 2.1) * 0.14 + Math.cos(p * 13.7 + seedNum * 3.7) * 0.09;
+            const micro = Math.sin(p * 29.3 + seedNum * 5.1) * 0.055 + Math.cos(p * 53.1 + seedNum * 7.3) * 0.038 + Math.sin(p * 91.7 + seedNum * 11.1) * 0.024;
+            return (macro + mid + micro) * roughness;
+          };
+
+          const steps = 180;
+          const pts = [];
+          const amp = (side === 'left' || side === 'right') ? cw * 0.036 : ch * 0.036;
+          const drift = Number(ef.curveDrift) || 0.04;
+          for (let i = 0; i <= steps; i++) {
+            const t = i / steps;
+            const nVal = tearNoise(t);
+            const curveShift = Math.sin(t * Math.PI) * drift;
+            if (side === 'left') {
+              const x = cw * (coverage - curveShift * 0.5) + nVal * amp;
+              pts.push([x, t * ch]);
+            } else if (side === 'right') {
+              const x = cw * (1 - coverage + curveShift * 0.5) + nVal * amp;
+              pts.push([x, t * ch]);
+            } else if (side === 'bottom') {
+              const y = ch * (1 - coverage + curveShift * 0.5) + nVal * amp;
+              pts.push([t * cw, y]);
+            } else {
+              const y = ch * (coverage - curveShift * 0.5) + nVal * amp;
+              pts.push([t * cw, y]);
+            }
+          }
+
+          const traceVeilPath = (c2d) => {
+            c2d.beginPath();
+            if (side === 'left') {
+              c2d.moveTo(-10, -10);
+              c2d.lineTo(pts[0][0], -10);
+              pts.forEach(([x, y]) => c2d.lineTo(x, y));
+              c2d.lineTo(pts[pts.length - 1][0], ch + 10);
+              c2d.lineTo(-10, ch + 10);
+            } else if (side === 'right') {
+              c2d.moveTo(cw + 10, -10);
+              c2d.lineTo(pts[0][0], -10);
+              pts.forEach(([x, y]) => c2d.lineTo(x, y));
+              c2d.lineTo(pts[pts.length - 1][0], ch + 10);
+              c2d.lineTo(cw + 10, ch + 10);
+            } else if (side === 'bottom') {
+              c2d.moveTo(-10, ch + 10);
+              c2d.lineTo(-10, pts[0][1]);
+              pts.forEach(([x, y]) => c2d.lineTo(x, y));
+              c2d.lineTo(cw + 10, pts[pts.length - 1][1]);
+              c2d.lineTo(cw + 10, ch + 10);
+            } else {
+              c2d.moveTo(-10, -10);
+              c2d.lineTo(-10, pts[0][1]);
+              pts.forEach(([x, y]) => c2d.lineTo(x, y));
+              c2d.lineTo(cw + 10, pts[pts.length - 1][1]);
+              c2d.lineTo(cw + 10, -10);
+            }
+            c2d.closePath();
+          };
+
+          // Build smooth frosted-glass refraction canvas (works on ALL Safari/Chrome versions via downscale+blur)
+          const smallW = Math.max(24, Math.round(cw / 16));
+          const smallH = Math.max(24, Math.round(ch / 16));
+          const tmpSmall = document.createElement('canvas');
+          tmpSmall.width = smallW;
+          tmpSmall.height = smallH;
+          const sCtx = tmpSmall.getContext('2d');
+          sCtx.imageSmoothingEnabled = true;
+          sCtx.imageSmoothingQuality = 'high';
+          sCtx.drawImage(out, 0, 0, smallW, smallH);
+
+          const frostCanvas = document.createElement('canvas');
+          frostCanvas.width = cw;
+          frostCanvas.height = ch;
+          const fCtx = frostCanvas.getContext('2d');
+          fCtx.imageSmoothingEnabled = true;
+          fCtx.imageSmoothingQuality = 'high';
+          try { fCtx.filter = 'blur(16px) saturate(1.12) brightness(1.05)'; } catch (_) {}
+          fCtx.drawImage(tmpSmall, -cw * 0.04, -ch * 0.04, cw * 1.08, ch * 1.08);
+          try { fCtx.filter = 'none'; } catch (_) {}
+
+          // Cast soft drop shadow from the torn frosted veil onto the crisp artwork
+          ctx.save();
+          ctx.shadowColor = 'rgba(15, 23, 42, 0.24)';
+          ctx.shadowBlur = Math.max(12, minDim * 0.02);
+          ctx.shadowOffsetX = side === 'left' ? Math.max(4, minDim * 0.005) : (side === 'right' ? -Math.max(4, minDim * 0.005) : 0);
+          ctx.shadowOffsetY = side === 'top' ? Math.max(4, minDim * 0.005) : (side === 'bottom' ? -Math.max(4, minDim * 0.005) : 2);
+          traceVeilPath(ctx);
+          ctx.fillStyle = `rgba(${tint}, 0.92)`;
+          ctx.fill();
+          ctx.restore();
+
+          // Clip to torn veil and draw real frosted artwork + milky gradient + subtle paper grain
+          ctx.save();
+          traceVeilPath(ctx);
+          ctx.clip();
+          ctx.drawImage(frostCanvas, 0, 0, cw, ch);
+
+          const vGrad = (side === 'left' || side === 'right')
+            ? ctx.createLinearGradient(0, 0, cw * coverage * 1.1, ch)
+            : ctx.createLinearGradient(0, 0, cw, ch * coverage * 1.1);
+          vGrad.addColorStop(0, `rgba(${tint}, ${Math.min(0.86, veilAlpha + 0.14)})`);
+          vGrad.addColorStop(0.55, `rgba(${tint}, ${veilAlpha})`);
+          vGrad.addColorStop(1, `rgba(${tint}, ${Math.max(0.32, veilAlpha - 0.06)})`);
+          ctx.fillStyle = vGrad;
+          ctx.fillRect(0, 0, cw, ch);
+
+          // Subtle tactile frosted-paper micro-grain
+          const grainC = document.createElement('canvas');
+          grainC.width = 96;
+          grainC.height = 96;
+          const gCtx = grainC.getContext('2d');
+          const gImg = gCtx.createImageData(96, 96);
+          let gs = seedNum * 9301 + 49297;
+          for (let i = 0; i < gImg.data.length; i += 4) {
+            gs = (gs * 9301 + 49297) % 233280;
+            const v = gs % 255;
+            gImg.data[i] = v;
+            gImg.data[i + 1] = v;
+            gImg.data[i + 2] = v;
+            gImg.data[i + 3] = 11;
+          }
+          gCtx.putImageData(gImg, 0, 0);
+          const gPat = ctx.createPattern(grainC, 'repeat');
+          if (gPat) {
+            ctx.fillStyle = gPat;
+            ctx.fillRect(0, 0, cw, ch);
+          }
+          ctx.restore();
+
+          // Draw delicate double-layer torn white paper fiber edge along the seam
+          ctx.save();
+          ctx.beginPath();
+          pts.forEach(([x, y], idx) => idx === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
+          ctx.lineWidth = Math.max(2.2, minDim * 0.0034);
+          ctx.lineJoin = 'round';
+          ctx.lineCap = 'round';
+          ctx.stroke();
+
+          ctx.beginPath();
+          const off = side === 'left' ? -Math.max(2, minDim * 0.0024) : Math.max(2, minDim * 0.0024);
+          pts.forEach(([x, y], idx) => {
+            const px = (side === 'left' || side === 'right') ? x + off : x;
+            const py = (side === 'top' || side === 'bottom') ? y + off : y;
+            idx === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+          });
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+          ctx.lineWidth = Math.max(4, minDim * 0.006);
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // 3. Draw top-layer slots (e.g., floating crystal glass lens)
+        topSlots.forEach((slot) => drawSlot(slot, false));
+
+        // 4. Draw optional minimal editorial decorations
+        rawDecors.forEach((d) => {
+          if (!d) return;
+          ctx.save();
+          if (d.type === 'hairline') {
+            const x1 = Number(d.x1) <= 2 ? Number(d.x1) * cw : Number(d.x1);
+            const y1 = Number(d.y1) <= 2 ? Number(d.y1) * ch : Number(d.y1);
+            const x2 = Number(d.x2) <= 2 ? Number(d.x2) * cw : Number(d.x2);
+            const y2 = Number(d.y2) <= 2 ? Number(d.y2) * ch : Number(d.y2);
+            ctx.strokeStyle = d.color || 'rgba(24,24,27,0.22)';
+            ctx.lineWidth = Math.max(1, Number(d.width) || minDim * 0.0012);
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+          } else if (d.type === 'crosshair') {
+            const cx = Number(d.x) <= 2 ? Number(d.x) * cw : Number(d.x);
+            const cy = Number(d.y) <= 2 ? Number(d.y) * ch : Number(d.y);
+            const r = (Number(d.sizeRatio) || 0.008) * minDim;
+            ctx.strokeStyle = d.color || 'rgba(24,24,27,0.38)';
+            ctx.lineWidth = Math.max(1, minDim * 0.0013);
+            ctx.beginPath();
+            ctx.moveTo(cx - r, cy); ctx.lineTo(cx + r, cy);
+            ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy + r);
+            ctx.stroke();
+          } else if (d.type === 'glint') {
+            const cx = Number(d.x) <= 2 ? Number(d.x) * cw : Number(d.x);
+            const cy = Number(d.y) <= 2 ? Number(d.y) * ch : Number(d.y);
+            const r = (Number(d.sizeRatio) || 0.014) * minDim;
+            ctx.fillStyle = d.color || 'rgba(255,255,255,0.92)';
+            ctx.shadowColor = 'rgba(255,255,255,0.85)';
+            ctx.shadowBlur = r * 0.6;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - r);
+            ctx.quadraticCurveTo(cx, cy, cx + r, cy);
+            ctx.quadraticCurveTo(cx, cy, cx, cy + r);
+            ctx.quadraticCurveTo(cx, cy, cx - r, cy);
+            ctx.quadraticCurveTo(cx, cy, cx, cy - r);
+            ctx.closePath();
+            ctx.fill();
+          } else if (d.type === 'pillTag') {
+            const cx = Number(d.x) <= 2 ? Number(d.x) * cw : Number(d.x);
+            const cy = Number(d.y) <= 2 ? Number(d.y) * ch : Number(d.y);
+            const label = String(d.text || 'PREVIEW');
+            const fSize = Math.max(11, Math.round((Number(d.sizeRatio) || 0.0115) * minDim));
+            ctx.font = `600 ${fSize}px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif`;
+            const tw = ctx.measureText(label).width;
+            const px = fSize * 1.05, py = fSize * 0.52;
+            const bw = tw + px * 2, bh = fSize + py * 2;
+            const bx = d.align === 'center' ? cx - bw / 2 : (d.align === 'right' ? cx - bw : cx);
+            const by = cy - bh / 2;
+            frameRoundRect(ctx, bx, by, bw, bh, bh / 2);
+            ctx.fillStyle = d.bg || 'rgba(255,255,255,0.52)';
+            ctx.fill();
+            ctx.strokeStyle = d.border || 'rgba(24,24,27,0.14)';
+            ctx.lineWidth = Math.max(1, minDim * 0.001);
+            ctx.stroke();
+            ctx.fillStyle = d.color || 'rgba(24,24,27,0.72)';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label, bx + bw / 2, cy + 0.5);
+          }
           ctx.restore();
         });
 
@@ -4423,24 +4737,31 @@
         if (oImg && oImg.naturalWidth) ctx.drawImage(oImg, 0, 0, cw, ch);
 
         // Optional dynamic text overlays
-        if (Array.isArray(pack.texts)) {
-          pack.texts.forEach(t => {
-            const raw = String(t.text || '').replace(/\{\{caption\}\}/g, caption).replace(/\{\{handle\}\}/g, shortHandle);
+        if (rawTexts.length) {
+          rawTexts.forEach(t => {
+            let raw = String(t.text || '').replace(/\{\{caption\}\}/g, caption).replace(/\{\{handle\}\}/g, shortHandle).trim();
+            if (!raw && t.fallback) raw = String(t.fallback);
             if (!raw) return;
             const tx = (Number(t.x) <= 2 ? Number(t.x) * cw : Number(t.x));
             const ty = (Number(t.y) <= 2 ? Number(t.y) * ch : Number(t.y));
-            const fSize = Math.round(Number(t.size) || 28);
+            const fSize = t.sizeRatio ? Math.max(12, Math.round(minDim * Number(t.sizeRatio))) : Math.round(Number(t.size) || 28);
+            const maxW = t.maxWidthRatio ? cw * Number(t.maxWidthRatio) : undefined;
             ctx.save();
-            ctx.font = `${t.weight || '600'} ${fSize}px ${t.font || '-apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif'}`;
+            ctx.font = `${t.style || ''} ${t.weight || '600'} ${fSize}px ${t.font || '-apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif'}`.trim();
             ctx.fillStyle = t.color || '#18181b';
             ctx.textAlign = t.align || 'left';
             ctx.textBaseline = t.baseline || 'middle';
+            if (t.shadow) {
+              ctx.shadowColor = t.shadowColor || 'rgba(0,0,0,0.32)';
+              ctx.shadowBlur = Math.max(4, fSize * 0.25);
+              ctx.shadowOffsetY = 1;
+            }
             if (t.rot) {
               ctx.translate(tx, ty);
               ctx.rotate((Number(t.rot) * Math.PI) / 180);
-              ctx.fillText(raw, 0, 0);
+              ctx.fillText(raw, 0, 0, maxW);
             } else {
-              ctx.fillText(raw, tx, ty);
+              ctx.fillText(raw, tx, ty, maxW);
             }
             ctx.restore();
           });
@@ -10703,7 +11024,7 @@
           const info = document.createElement('div');
           info.className = 'min-w-0 flex-1';
           const slotCnt = Array.isArray(p.slots) ? p.slots.length : 0;
-          info.innerHTML = `<div class="text-[11px] font-medium ui-text-primary truncate">${p.name}</div><div class="text-[9px] ui-text-muted truncate">${p.width || 1200}×${p.height || 1500} · ${slotCnt} 个画框槽位${p.description ? ' · ' + p.description : ''}</div>`;
+          info.innerHTML = `<div class="text-[11px] font-medium ui-text-primary truncate">${p.name}</div><div class="text-[9px] ui-text-muted truncate">${p.adaptiveSize ? '横竖自适应' : `${p.width || 1200}×${p.height || 1500}`} · ${slotCnt} 个画框槽位${p.description ? ' · ' + p.description : ''}</div>`;
           const del = document.createElement('button');
           del.type = 'button';
           del.className = 'ui-btn px-2 py-0.5 rounded text-[10px] text-red-500 shrink-0';
