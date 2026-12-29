@@ -2497,6 +2497,18 @@
 
           <!-- Auto-Zoom & Crop Adjustment Controls -->
           <div class="ui-well p-3 flex flex-col gap-2.5">
+            <!-- Multi-Slot JSON Template Panel Selector (auto-shown only for 2+ slot packs) -->
+            <div id="packSlotSelectorBar" class="hidden flex flex-col gap-2 pb-2.5 border-b ui-divider">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-medium ui-text-primary">分镜单格微调</span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button id="btnPackSlotCycleImg" type="button" class="ui-btn px-2 py-0.5 rounded text-[11px] font-medium">换此格图片</button>
+                  <button id="btnPackSlotResetAll" type="button" class="ui-btn px-2 py-0.5 rounded text-[10px] ui-text-muted">重置全格</button>
+                </div>
+              </div>
+              <div id="packSlotPillList" class="flex flex-wrap gap-1.5"></div>
+            </div>
+
             <div class="flex items-center justify-between gap-2">
               <div>
                 <div class="text-xs font-medium ui-text-primary">图片自动放大适配</div>
@@ -4489,14 +4501,21 @@
 
         // Resolve source images for slots
         const selectedImgs = state.images.filter(i => i.selected);
-        const getSlotCanvas = (slot) => {
+        const getSlotCanvas = (slot, slotIdx = 0) => {
           const srcType = slot.source || 'primary';
+          const ps = window.__packSlotState && window.__packSlotState.getSlot(pack.id, slotIdx);
+          const imgOff = (ps && Number(ps.imgOffset)) || 0;
           let item = null;
           if (srcType === 'secondary') {
-            item = selectedImgs[1] || state.images.find((_, idx) => idx !== state.currentIndex) || state.images[state.currentIndex];
+            const pool = selectedImgs.length ? selectedImgs : state.images;
+            if (imgOff && pool.length) item = pool[(1 + imgOff) % pool.length];
+            else item = selectedImgs[1] || state.images.find((_, idx) => idx !== state.currentIndex) || state.images[state.currentIndex];
           } else if (srcType === 'index' && typeof slot.sourceIndex === 'number') {
             const pool = selectedImgs.length ? selectedImgs : state.images;
-            item = pool.length ? pool[slot.sourceIndex % pool.length] : state.images[state.currentIndex];
+            item = pool.length ? pool[(slot.sourceIndex + imgOff) % pool.length] : state.images[state.currentIndex];
+          } else if (imgOff && state.images.length) {
+            const pool = selectedImgs.length ? selectedImgs : state.images;
+            item = pool[imgOff % pool.length];
           } else {
             return srcCanvas;
           }
@@ -4510,8 +4529,9 @@
         const rawDecors = (orientCfg && Array.isArray(orientCfg.decorations)) ? orientCfg.decorations : (Array.isArray(pack.decorations) ? pack.decorations : []);
         const rawTexts = (orientCfg && Array.isArray(orientCfg.texts)) ? orientCfg.texts : (Array.isArray(pack.texts) ? pack.texts : []);
 
-        const drawSlot = (slot, isPrimaryControl) => {
-          const sCanvas = getSlotCanvas(slot);
+        const isMultiSlotPack = rawSlots.filter(s => s.layer !== 'top').length > 1;
+        const drawSlot = (slot, isPrimaryControl, slotIdx = 0) => {
+          const sCanvas = getSlotCanvas(slot, slotIdx);
           if (!sCanvas) return;
           const isPoly = slot.shape === 'polygon' && Array.isArray(slot.points) && slot.points.length >= 3;
           let polyPts = null;
@@ -4550,10 +4570,19 @@
           const fx = (typeof slot.focusX === 'number') ? slot.focusX : 0.5;
           const fy = slot.useFaceFocus ? focusY : ((typeof slot.focusY === 'number') ? slot.focusY : (slot.source === 'secondary' ? focusY : 0.5));
 
-          const extraZoom = isPrimaryControl ? (($('frameZoom') ? Number($('frameZoom').value) : 100) / 100) : 1;
-          const extraOx = isPrimaryControl ? (($('frameOffsetX') ? Number($('frameOffsetX').value) : 0) / 100) : 0;
-          const extraOy = isPrimaryControl ? (($('frameOffsetY') ? Number($('frameOffsetY').value) : 0) / 100) : 0;
-          const extraRot = isPrimaryControl ? ($('frameRotate') ? Number($('frameRotate').value) : 0) : 0;
+          let extraZoom = 1, extraOx = 0, extraOy = 0, extraRot = 0;
+          if (isMultiSlotPack && slot.layer !== 'top' && window.__packSlotState) {
+            const st = window.__packSlotState.getSlot(pack.id, slotIdx);
+            extraZoom = (Number(st.zoom) || 100) / 100;
+            extraOx = (Number(st.ox) || 0) / 100;
+            extraOy = (Number(st.oy) || 0) / 100;
+            extraRot = Number(st.rot) || 0;
+          } else if (isPrimaryControl) {
+            extraZoom = ($('frameZoom') ? Number($('frameZoom').value) : 100) / 100;
+            extraOx = ($('frameOffsetX') ? Number($('frameOffsetX').value) : 0) / 100;
+            extraOy = ($('frameOffsetY') ? Number($('frameOffsetY').value) : 0) / 100;
+            extraRot = $('frameRotate') ? Number($('frameRotate').value) : 0;
+          }
 
           const makeClipPath = (x, y, wBox, hBox, r) => {
             ctx.beginPath();
@@ -4584,7 +4613,7 @@
             ctx.shadowOffsetY = Number(slot.shadowOffsetY) || Math.round(minDim * 0.01);
           }
           ctx.translate(sx + swBox / 2, sy + shBox / 2);
-          if (rot + extraRot) ctx.rotate(((rot + extraRot) * Math.PI) / 180);
+          if (rot) ctx.rotate((rot * Math.PI) / 180);
 
           if (slot.frameBg || slot.shadow) {
             makeClipPath(-swBox / 2, -shBox / 2, swBox, shBox, rad);
@@ -4609,7 +4638,15 @@
           const drawH = imgH * baseScale * zoom * extraZoom;
           const ox = ix + (iw - drawW) * fx + extraOx * Math.max(iw * 0.4, Math.abs(drawW - iw) * 0.6);
           const oy = iy + (ih - drawH) * fy + extraOy * Math.max(ih * 0.4, Math.abs(drawH - ih) * 0.6);
-          ctx.drawImage(sCanvas, ox, oy, drawW, drawH);
+          if (extraRot) {
+            ctx.save();
+            ctx.translate(ox + drawW / 2, oy + drawH / 2);
+            ctx.rotate((extraRot * Math.PI) / 180);
+            ctx.drawImage(sCanvas, -drawW / 2, -drawH / 2, drawW, drawH);
+            ctx.restore();
+          } else {
+            ctx.drawImage(sCanvas, ox, oy, drawW, drawH);
+          }
 
           // Optional glass lens inner sheen
           if (slot.glassRim) {
@@ -4663,7 +4700,7 @@
         const topSlots = sortedSlots.filter(s => s.layer === 'top');
 
         // 1. Draw base slots
-        baseSlots.forEach((slot, idx) => drawSlot(slot, idx === 0));
+        baseSlots.forEach((slot, idx) => drawSlot(slot, idx === 0, idx));
 
         // 2. Draw procedural effects (e.g., frostedTear)
         rawEffects.forEach((ef) => {
@@ -6236,6 +6273,10 @@
         const ny = Math.max(-50, Math.min(50, Math.round(state.panStart.oy + dyPct)));
         $('frameOffsetX').value = nx; $('frameOffsetXVal').textContent = nx + '%';
         $('frameOffsetY').value = ny; $('frameOffsetYVal').textContent = ny + '%';
+        if (window.__packSlotState) {
+          window.__packSlotState.setActiveField('ox', nx);
+          window.__packSlotState.setActiveField('oy', ny);
+        }
         renderPreview();
       }
     }, { passive: false });
@@ -6351,10 +6392,107 @@
       if (typeof window.__renderFreeLayerUI === 'function') window.__renderFreeLayerUI();
       renderPreview();
     };
-    $('frameZoom').addEventListener('input', (e) => syncBottomSlidersToFreeLayer('zoom', e.target.value));
-    $('frameOffsetX').addEventListener('input', (e) => syncBottomSlidersToFreeLayer('ox', e.target.value));
-    $('frameOffsetY').addEventListener('input', (e) => syncBottomSlidersToFreeLayer('oy', e.target.value));
-    if ($('frameRotate')) $('frameRotate').addEventListener('input', (e) => syncBottomSlidersToFreeLayer('rot', e.target.value));
+    window.__packSlotState = {
+      activeSlotByPack: {},
+      dataByPack: {},
+      getActivePack() {
+        const ft = $('frameType') ? $('frameType').value : 'none';
+        if (!ft.startsWith('pack:')) return null;
+        const pid = ft.slice(5);
+        return (window.__jsonPackState && window.__jsonPackState.packs.find(p => p.id === pid)) || null;
+      },
+      getBaseSlots(pack) {
+        if (!pack) return [];
+        const src = (state.images[state.currentIndex]);
+        const isL = src && src.width > src.height * 1.05;
+        const oc = pack.layouts && pack.layouts[isL ? 'landscape' : 'portrait'];
+        const raw = (oc && Array.isArray(oc.slots)) ? oc.slots : (Array.isArray(pack.slots) ? pack.slots : []);
+        return raw.filter(s => s.layer !== 'top');
+      },
+      getSlot(packId, idx) {
+        if (!this.dataByPack[packId]) this.dataByPack[packId] = {};
+        if (!this.dataByPack[packId][idx]) this.dataByPack[packId][idx] = { zoom: 100, ox: 0, oy: 0, rot: 0, imgOffset: 0 };
+        return this.dataByPack[packId][idx];
+      },
+      getActiveSlotIdx(packId) {
+        return Number(this.activeSlotByPack[packId]) || 0;
+      },
+      setActiveField(key, val) {
+        const pack = this.getActivePack();
+        if (!pack || this.getBaseSlots(pack).length <= 1) return;
+        const idx = this.getActiveSlotIdx(pack.id);
+        const st = this.getSlot(pack.id, idx);
+        st[key] = Number(val);
+      },
+      loadActiveSlotToSliders() {
+        const pack = this.getActivePack();
+        if (!pack || this.getBaseSlots(pack).length <= 1) return;
+        const idx = this.getActiveSlotIdx(pack.id);
+        const st = this.getSlot(pack.id, idx);
+        $('frameZoom').value = st.zoom; $('frameZoomVal').textContent = `${st.zoom}%`;
+        $('frameOffsetX').value = st.ox; $('frameOffsetXVal').textContent = `${st.ox}%`;
+        $('frameOffsetY').value = st.oy; $('frameOffsetYVal').textContent = `${st.oy}%`;
+        if ($('frameRotate')) { $('frameRotate').value = st.rot; $('frameRotateVal').textContent = `${st.rot}°`; }
+      },
+      syncUI() {
+        const bar = $('packSlotSelectorBar');
+        const list = $('packSlotPillList');
+        if (!bar || !list) return;
+        const pack = this.getActivePack();
+        const baseSlots = this.getBaseSlots(pack);
+        if (!pack || baseSlots.length <= 1) {
+          bar.classList.add('hidden');
+          return;
+        }
+        bar.classList.remove('hidden');
+        const curIdx = Math.min(baseSlots.length - 1, this.getActiveSlotIdx(pack.id));
+        this.activeSlotByPack[pack.id] = curIdx;
+        list.innerHTML = '';
+        baseSlots.forEach((_, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isAct = idx === curIdx;
+          btn.className = `${isAct ? 'ui-btn-primary' : 'ui-btn'} px-2.5 py-1 rounded-lg text-[11px] font-medium transition`;
+          btn.textContent = `格 ${idx + 1}`;
+          btn.onclick = () => {
+            this.activeSlotByPack[pack.id] = idx;
+            this.loadActiveSlotToSliders();
+            this.syncUI();
+          };
+          list.appendChild(btn);
+        });
+        this.loadActiveSlotToSliders();
+      }
+    };
+
+    if ($('btnPackSlotCycleImg')) {
+      $('btnPackSlotCycleImg').onclick = () => {
+        const ps = window.__packSlotState;
+        const pack = ps.getActivePack();
+        if (!pack) return;
+        const idx = ps.getActiveSlotIdx(pack.id);
+        const st = ps.getSlot(pack.id, idx);
+        st.imgOffset = ((Number(st.imgOffset) || 0) + 1) % Math.max(1, state.images.length);
+        renderPreview();
+        showToast(`已切换「格 ${idx + 1}」图片`);
+      };
+    }
+    if ($('btnPackSlotResetAll')) {
+      $('btnPackSlotResetAll').onclick = () => {
+        const ps = window.__packSlotState;
+        const pack = ps.getActivePack();
+        if (!pack) return;
+        ps.dataByPack[pack.id] = {};
+        ps.loadActiveSlotToSliders();
+        renderPreview();
+        showToast('已重置全部分镜格');
+      };
+    }
+
+    $('frameZoom').addEventListener('input', (e) => { syncBottomSlidersToFreeLayer('zoom', e.target.value); window.__packSlotState.setActiveField('zoom', e.target.value); });
+    $('frameOffsetX').addEventListener('input', (e) => { syncBottomSlidersToFreeLayer('ox', e.target.value); window.__packSlotState.setActiveField('ox', e.target.value); });
+    $('frameOffsetY').addEventListener('input', (e) => { syncBottomSlidersToFreeLayer('oy', e.target.value); window.__packSlotState.setActiveField('oy', e.target.value); });
+    if ($('frameRotate')) $('frameRotate').addEventListener('input', (e) => { syncBottomSlidersToFreeLayer('rot', e.target.value); window.__packSlotState.setActiveField('rot', e.target.value); });
     $('frameAutoCover').addEventListener('change', renderPreview);
     if ($('btnSwitchPng')) {
       $('btnSwitchPng').addEventListener('click', () => {
@@ -6374,6 +6512,13 @@
         if (act) { act.x = 50; act.y = 50; act.scale = 70; act.rot = 0; }
         if (typeof window.__renderFreeLayerUI === 'function') window.__renderFreeLayerUI();
       }
+      if (window.__packSlotState) {
+        const pack = window.__packSlotState.getActivePack();
+        if (pack && window.__packSlotState.getBaseSlots(pack).length > 1) {
+          const st = window.__packSlotState.getSlot(pack.id, window.__packSlotState.getActiveSlotIdx(pack.id));
+          st.zoom = 100; st.ox = 0; st.oy = 0; st.rot = 0;
+        }
+      }
       renderPreview();
       showToast('已恢复默认自动放大居中');
     };
@@ -6382,6 +6527,7 @@
       document.querySelectorAll('.frame-pick-btn').forEach(b => {
         b.classList.toggle('layout-card-active', b.dataset.framePick === cur);
       });
+      if (window.__packSlotState) window.__packSlotState.syncUI();
     };
     document.querySelectorAll('.frame-pick-btn').forEach(btn => {
       btn.onclick = () => {
