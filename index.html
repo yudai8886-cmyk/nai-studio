@@ -7271,6 +7271,7 @@
         vibes: [], // [{ id, name, dataUrl, b64, encodedVibe, strength, infoExtracted }]
         vibeEnabled: (() => { try { return localStorage.getItem('nai_vibe_enabled') !== '0'; } catch (_) { return true; } })(),
         vibeGroups: [], // [{ id, name, items: [...] }]
+        activeVibeGroupName: '',
         preciseRefs: [], // [{ id, name, dataUrl, b64, type, strength, preferSameOutfit }]
         img2img: null, // { dataUrl, b64, width, height }
         history: [], // [{ id, dataUrl, blob, name, model, seed, prompt, meta }]
@@ -8460,6 +8461,7 @@
           lbl.textContent = `${g.name} (${g.items.length})`;
           lbl.onclick = () => {
             studioState.vibes = JSON.parse(JSON.stringify(g.items));
+            studioState.activeVibeGroupName = g.name || '';
             renderVibeUI();
             showToast(`已载入 Vibe 组：${g.name}`);
           };
@@ -8566,6 +8568,7 @@
       $('vibeFileInput').onchange = async (e) => {
         try {
         const files = Array.from(e.target.files || []);
+        if (files.length) studioState.activeVibeGroupName = '';
         const curModel = getEffectiveModel();
         const curModelKey = getVibeModelKey(curModel);
         for (const f of files) {
@@ -9039,6 +9042,25 @@
         const seed = c.seed ?? (savedRecipe && savedRecipe.seed);
         if (seed != null && seed !== '') infoLines.push(`Seed：${seed}`);
         if (c.skip_cfg_above_sigma != null) infoLines.push(`Variety+ (skip_cfg_above_sigma)：${c.skip_cfg_above_sigma}`);
+        const metaVibeStr = Array.isArray(c.reference_strength_multiple) && c.reference_strength_multiple.length
+          ? c.reference_strength_multiple
+          : null;
+        const metaVibeInfo = Array.isArray(c.reference_information_extracted_multiple) && c.reference_information_extracted_multiple.length
+          ? c.reference_information_extracted_multiple
+          : null;
+        if (metaVibeStr) {
+          const strTxt = metaVibeStr.map(x => Number(x).toFixed(2)).join(', ');
+          const infoTxt = metaVibeInfo ? `  |  提取：${metaVibeInfo.map(x => Number(x).toFixed(2)).join(', ')}` : '';
+          infoLines.push(`Vibe（PNG 元数据）：${metaVibeStr.length} 张  |  强度：${strTxt}${infoTxt}`);
+        }
+        if (savedRecipe && Array.isArray(savedRecipe.vibes) && savedRecipe.vibes.length) {
+          const grpPrefix = savedRecipe.vibeGroupName ? `【${savedRecipe.vibeGroupName}】` : '';
+          const vSummary = savedRecipe.vibes.map(v => `${v.name}(强${Number(v.strength).toFixed(2)}/提${Number(v.infoExtracted).toFixed(2)})`).join(' + ');
+          infoLines.push(`Vibe（图库配方记录）：${grpPrefix}${vSummary}`);
+          if (meta && !metaVibeStr) {
+            infoLines.push('提示：本次发送了 Vibe，但 PNG 元数据中未见 reference_strength_multiple（可能中转站未转发或服务端未写入）');
+          }
+        }
 
         if (infoLines.length) {
           const infoCard = document.createElement('div');
@@ -9099,7 +9121,7 @@
 
       $('btnOpenMetaModal').onclick = () => {
         const cur = studioState.history.find(h => h.id === studioState.currentHistoryId);
-        if (cur && cur.blob) inspectPngAndShowModal(cur.blob);
+        if (cur && cur.blob) inspectPngAndShowModal(cur.blob, cur.recipe || null);
         else $('metaModal').classList.remove('hidden');
       };
       $('btnCloseMetaModal').onclick = () => $('metaModal').classList.add('hidden');
@@ -9594,7 +9616,15 @@
               sampler: isV5Medium(getEffectiveModel()) ? 'k_euler_ancestral' : $('studioSampler').value,
               seed: curSeed,
               width: Number($('studioWidth').value) || 832,
-              height: Number($('studioHeight').value) || 1216
+              height: Number($('studioHeight').value) || 1216,
+              vibeGroupName: (!isV5Model(getEffectiveModel()) && studioState.vibeEnabled !== false && studioState.vibes.length) ? (studioState.activeVibeGroupName || '') : '',
+              vibes: (!isV5Model(getEffectiveModel()) && studioState.vibeEnabled !== false && studioState.vibes.length)
+                ? studioState.vibes.map(v => ({
+                    name: v.name || 'Vibe',
+                    strength: Number(v.strength ?? 0.6),
+                    infoExtracted: Number(v.infoExtracted ?? 1.0)
+                  }))
+                : []
             };
             const item = {
               id: 'hist_' + Date.now() + '_' + i,
@@ -11846,6 +11876,7 @@
           studioState.vibeGroups.forEach(g => {
             const loadVibe = () => {
               studioState.vibes = JSON.parse(JSON.stringify(g.items));
+              studioState.activeVibeGroupName = g.name || '';
               renderVibeUI();
               switchWorkspace('studio');
               switchStudioTab('stab-refs');
