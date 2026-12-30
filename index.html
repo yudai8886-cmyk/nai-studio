@@ -1426,13 +1426,21 @@
 
           <div id="vibeList" class="flex flex-col gap-2"></div>
 
-          <!-- Vibe Group Save / Load -->
+          <!-- Vibe Group Save / Load (Collapsible Dropdown) -->
           <div class="border-t ui-divider pt-2.5 flex flex-col gap-2">
             <div class="flex items-center gap-1.5">
               <input id="vibeGroupNameInput" type="text" placeholder="给当前 Vibe 组起个名字..." class="ui-input flex-1 px-2.5 py-1.5 text-xs" />
               <button id="btnSaveVibeGroup" type="button" class="ui-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium shrink-0">存为 Vibe 组</button>
             </div>
-            <div id="vibeGroupChips" class="flex flex-wrap gap-1.5"></div>
+            <div id="vibeGroupDropdownWrap" class="flex flex-col gap-1.5">
+              <button id="btnVibeGroupDropdown" type="button" class="ui-input w-full px-3 py-2 text-xs flex items-center justify-between gap-2 cursor-pointer text-left">
+                <span id="vibeGroupDropdownLabel" class="truncate ui-text-secondary">选择已保存的 Vibe 组...</span>
+                <svg id="vibeGroupDropdownArrow" class="w-3.5 h-3.5 shrink-0 ui-text-muted transition-transform duration-200" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+              </button>
+              <div id="vibeGroupDropdownPanel" class="hidden rounded-xl border ui-divider p-1.5 flex flex-col gap-1 max-h-56 overflow-y-auto custom-scroll" style="background: var(--bg-surface);">
+                <div id="vibeGroupChips" class="flex flex-col gap-1"></div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -1540,7 +1548,7 @@
         <!-- Backup / Restore JSON -->
         <div class="border-t ui-divider pt-3 flex flex-col gap-2">
           <div class="text-xs font-medium ui-text-primary">数据备份与迁移</div>
-          <p class="text-[11px] ui-text-muted">点击「导出备份」可自由勾选要打包的内容（连接方案、API Key、画师串、角色、Vibe、画面提示词与标签、图库图片）。</p>
+          <p class="text-[11px] ui-text-muted">点击「导出备份」可自由勾选要打包的内容（连接方案、API Key、画师串、角色、Vibe、加工区模板包/画框、画面提示词与标签、图库图片）。</p>
           <div class="flex items-center gap-2">
             <button id="btnExportBackup" type="button" class="ui-btn-primary inline-flex items-center justify-center gap-1.5 flex-1 py-1.5 rounded-lg text-xs font-medium"><svg class="icon-sm inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>导出备份</span></button>
             <label class="ui-btn flex-1 py-1.5 rounded-lg text-xs font-medium text-center cursor-pointer">
@@ -2037,6 +2045,16 @@
             <span class="font-medium ui-text-primary">Vibe 组</span>
           </span>
           <span id="bkCountVibes" class="text-[11px] ui-text-muted shrink-0">0 组</span>
+        </label>
+        <label class="ui-subcard px-3 py-2.5 flex items-center justify-between gap-3 cursor-pointer">
+          <span class="flex items-center gap-2.5 min-w-0">
+            <input id="bkOptFrames" type="checkbox" checked class="w-4 h-4 accent-zinc-900 dark:accent-zinc-100 shrink-0" />
+            <span class="flex flex-col min-w-0">
+              <span class="font-medium ui-text-primary">加工区 JSON 模板包 & 自定义画框</span>
+              <span class="text-[10px] ui-text-muted">包含导入的 JSON 模板包与自定义 PNG 画框</span>
+            </span>
+          </span>
+          <span id="bkCountFrames" class="text-[11px] ui-text-muted shrink-0 text-right">0 个</span>
         </label>
         <label class="ui-subcard px-3 py-2.5 flex items-center justify-between gap-3 cursor-pointer">
           <span class="flex items-center gap-2.5 min-w-0">
@@ -8453,32 +8471,97 @@
 
         // Saved Vibe Groups
         const gWrap = $('vibeGroupChips');
+        const ddLabel = $('vibeGroupDropdownLabel');
+        const ddPanel = $('vibeGroupDropdownPanel');
+        const ddArrow = $('vibeGroupDropdownArrow');
+        const ddBtn = $('btnVibeGroupDropdown');
+        if (ddBtn && !ddBtn.dataset.boundDropdown) {
+          ddBtn.dataset.boundDropdown = '1';
+          ddBtn.onclick = () => {
+            if (!ddPanel) return;
+            const willOpen = ddPanel.classList.contains('hidden');
+            ddPanel.classList.toggle('hidden', !willOpen);
+            if (ddArrow) ddArrow.style.transform = willOpen ? 'rotate(180deg)' : '';
+          };
+        }
+        if (ddLabel) {
+          if (!studioState.vibeGroups.length) {
+            ddLabel.textContent = '暂无已保存的 Vibe 组';
+          } else if (studioState.activeVibeGroupName && studioState.vibes.length) {
+            ddLabel.textContent = `当前 Vibe 组：${studioState.activeVibeGroupName}（${studioState.vibes.length} 张）· 共 ${studioState.vibeGroups.length} 组`;
+          } else {
+            ddLabel.textContent = `选择已保存的 Vibe 组（共 ${studioState.vibeGroups.length} 组）`;
+          }
+        }
         gWrap.innerHTML = '';
-        studioState.vibeGroups.forEach(g => {
-          const chip = document.createElement('div');
-          chip.className = 'preset-chip';
-          const lbl = document.createElement('span');
-          lbl.textContent = `${g.name} (${g.items.length})`;
-          lbl.onclick = () => {
-            studioState.vibes = JSON.parse(JSON.stringify(g.items));
-            studioState.activeVibeGroupName = g.name || '';
+        if (!studioState.vibeGroups.length) {
+          gWrap.innerHTML = '<div class="text-[11px] ui-text-muted px-2 py-2 text-center">还没有保存过 Vibe 组，先在上方导入再存为组吧</div>';
+        } else {
+          studioState.vibeGroups.forEach(g => {
+            const isAct = studioState.activeVibeGroupName === g.name && studioState.vibes.length > 0;
+            const row = document.createElement('div');
+            row.className = 'flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg cursor-pointer transition-colors border ' + (isAct ? 'border-current/25' : 'border-transparent hover:border-current/10');
+            row.style.background = isAct ? 'var(--accent-soft)' : 'transparent';
+
+            const left = document.createElement('div');
+            left.className = 'flex items-center gap-2 min-w-0 flex-1';
+            const check = document.createElement('span');
+            check.className = 'text-[11px] shrink-0 ' + (isAct ? 'opacity-100 font-semibold' : 'opacity-0');
+            check.textContent = '✓';
+            const title = document.createElement('span');
+            title.className = 'text-xs ui-text-primary truncate ' + (isAct ? 'font-semibold' : 'font-medium');
+            title.textContent = g.name;
+            const cnt = document.createElement('span');
+            cnt.className = 'text-[10px] ui-text-muted shrink-0 px-1.5 py-0.5 rounded-full';
+            cnt.style.background = 'var(--bg-subtle)';
+            cnt.textContent = `${g.items.length} 张`;
+            left.appendChild(check);
+            left.appendChild(title);
+            left.appendChild(cnt);
+
+            row.onclick = () => {
+              studioState.vibes = JSON.parse(JSON.stringify(g.items));
+              studioState.activeVibeGroupName = g.name || '';
+              if (ddPanel) ddPanel.classList.add('hidden');
+              if (ddArrow) ddArrow.style.transform = '';
+              renderVibeUI();
+              showToast(`已载入 Vibe 组：${g.name}`);
+            };
+
+            const del = document.createElement('button');
+            del.type = 'button';
+            del.textContent = '删除';
+            del.className = 'text-[10px] px-2 py-1 rounded-md ui-text-muted hover:text-red-500 hover:bg-red-500/10 shrink-0 transition-colors';
+            del.onclick = (ev) => {
+              ev.stopPropagation();
+              if (!confirm(`确定删除 Vibe 组「${g.name}」吗？`)) return;
+              studioState.vibeGroups = studioState.vibeGroups.filter(x => x.id !== g.id);
+              if (studioState.activeVibeGroupName === g.name) studioState.activeVibeGroupName = '';
+              renderVibeUI();
+              saveStudioStorage();
+              showToast(`已删除 Vibe 组：${g.name}`);
+            };
+
+            row.appendChild(left);
+            row.appendChild(del);
+            gWrap.appendChild(row);
+          });
+        }
+        if (studioState.vibes.length) {
+          const clrBtn = document.createElement('button');
+          clrBtn.type = 'button';
+          clrBtn.className = 'mt-1 pt-1.5 border-t ui-divider text-[11px] ui-text-muted hover:text-red-500 py-1 text-center w-full';
+          clrBtn.textContent = '清空当前已载入的 Vibe';
+          clrBtn.onclick = () => {
+            studioState.vibes = [];
+            studioState.activeVibeGroupName = '';
+            if (ddPanel) ddPanel.classList.add('hidden');
+            if (ddArrow) ddArrow.style.transform = '';
             renderVibeUI();
-            showToast(`已载入 Vibe 组：${g.name}`);
+            showToast('已清空当前 Vibe 列表');
           };
-          const del = document.createElement('button');
-          del.type = 'button';
-          del.textContent = '×';
-          del.className = 'ml-1 opacity-60 hover:opacity-100';
-          del.onclick = (ev) => {
-            ev.stopPropagation();
-            studioState.vibeGroups = studioState.vibeGroups.filter(x => x.id !== g.id);
-            renderVibeUI();
-            saveStudioStorage();
-          };
-          chip.appendChild(lbl);
-          chip.appendChild(del);
-          gWrap.appendChild(chip);
-        });
+          gWrap.appendChild(clrBtn);
+        }
       }
 
       function getVibeModelKey(model) {
@@ -9961,6 +10044,10 @@
         if ($('bkOptArtists').checked) bytes += JSON.stringify(studioState.artistPresets).length;
         if ($('bkOptChars').checked) bytes += JSON.stringify(studioState.charCards).length;
         if ($('bkOptVibes').checked) bytes += JSON.stringify(studioState.vibeGroups).length;
+        if ($('bkOptFrames') && $('bkOptFrames').checked && window.__protectFramesBackupAPI) {
+          bytes += JSON.stringify(window.__protectFramesBackupAPI.getJsonPacks()).length;
+          bytes += JSON.stringify(window.__protectFramesBackupAPI.getCustomFrames()).length;
+        }
         if ($('bkOptRecipes').checked) {
           bytes += studioState.recipeItems.reduce((s, x) => s + ((x.thumb || '').length + (x.scenePrompt || '').length + (x.uc || '').length + 120), 0);
         }
@@ -9974,18 +10061,21 @@
         const keysCount = studioState.profiles.filter(p => (p.apiKey || '').trim()).length;
         const recBytes = studioState.recipeItems.reduce((s, x) => s + ((x.thumb || '').length * 0.75), 0);
         const galBytes = studioState.galleryItems.reduce((s, x) => s + (x.sizeBytes || ((x.dataUrl || '').length * 0.75)), 0);
+        const jpList = window.__protectFramesBackupAPI ? window.__protectFramesBackupAPI.getJsonPacks() : [];
+        const cfList = window.__protectFramesBackupAPI ? window.__protectFramesBackupAPI.getCustomFrames() : [];
         $('bkCountProfiles').textContent = `${studioState.profiles.length} 个`;
         $('bkCountKeys').textContent = `${keysCount} 个`;
         $('bkCountArtists').textContent = `${studioState.artistPresets.length} 个`;
         $('bkCountChars').textContent = `${studioState.charCards.length} 个`;
         $('bkCountVibes').textContent = `${studioState.vibeGroups.length} 组`;
+        if ($('bkCountFrames')) $('bkCountFrames').textContent = `${jpList.length} 模板 · ${cfList.length} 画框`;
         $('bkCountRecipes').textContent = `${studioState.recipeItems.length} 条 · ${fmtMb(recBytes)}`;
         $('bkCountGallery').textContent = `${studioState.galleryItems.length} 张 · ${fmtMb(galBytes)}`;
         calcBkEstSize();
         $('exportBackupModal').classList.remove('hidden');
       }
 
-      ['bkOptProfiles', 'bkOptApiKey', 'bkOptArtists', 'bkOptChars', 'bkOptVibes', 'bkOptRecipes', 'bkOptGallery'].forEach(id => {
+      ['bkOptProfiles', 'bkOptApiKey', 'bkOptArtists', 'bkOptChars', 'bkOptVibes', 'bkOptFrames', 'bkOptRecipes', 'bkOptGallery'].forEach(id => {
         if ($(id)) $(id).addEventListener('change', () => {
           if (id === 'bkOptApiKey' && $('bkOptApiKey').checked) $('bkOptProfiles').checked = true;
           if (id === 'bkOptProfiles' && !$('bkOptProfiles').checked) $('bkOptApiKey').checked = false;
@@ -9997,11 +10087,11 @@
       $('btnCloseExportBackup').onclick = () => $('exportBackupModal').classList.add('hidden');
       $('btnCancelExportBackup').onclick = () => $('exportBackupModal').classList.add('hidden');
       $('btnBkSelectAll').onclick = () => {
-        ['bkOptProfiles', 'bkOptApiKey', 'bkOptArtists', 'bkOptChars', 'bkOptVibes', 'bkOptRecipes', 'bkOptGallery'].forEach(id => { $(id).checked = true; });
+        ['bkOptProfiles', 'bkOptApiKey', 'bkOptArtists', 'bkOptChars', 'bkOptVibes', 'bkOptFrames', 'bkOptRecipes', 'bkOptGallery'].forEach(id => { if ($(id)) $(id).checked = true; });
         calcBkEstSize();
       };
       $('btnBkSelectNone').onclick = () => {
-        ['bkOptProfiles', 'bkOptApiKey', 'bkOptArtists', 'bkOptChars', 'bkOptVibes', 'bkOptRecipes', 'bkOptGallery'].forEach(id => { $(id).checked = false; });
+        ['bkOptProfiles', 'bkOptApiKey', 'bkOptArtists', 'bkOptChars', 'bkOptVibes', 'bkOptFrames', 'bkOptRecipes', 'bkOptGallery'].forEach(id => { if ($(id)) $(id).checked = false; });
         calcBkEstSize();
       };
 
@@ -10011,14 +10101,15 @@
         const incArtists = $('bkOptArtists').checked;
         const incChars = $('bkOptChars').checked;
         const incVibes = $('bkOptVibes').checked;
+        const incFrames = $('bkOptFrames') ? $('bkOptFrames').checked : false;
         const incRecipes = $('bkOptRecipes').checked;
         const incGallery = $('bkOptGallery').checked;
-        if (!incProfiles && !incArtists && !incChars && !incVibes && !incRecipes && !incGallery) {
+        if (!incProfiles && !incArtists && !incChars && !incVibes && !incFrames && !incRecipes && !incGallery) {
           showToast('请至少勾选一项要导出的内容');
           return;
         }
         const backup = {
-          version: 2,
+          version: 3,
           app: 'GemY Lab',
           exportedAt: new Date().toISOString()
         };
@@ -10030,6 +10121,10 @@
         if (incArtists) backup.artistPresets = studioState.artistPresets;
         if (incChars) backup.charCards = studioState.charCards;
         if (incVibes) backup.vibeGroups = studioState.vibeGroups;
+        if (incFrames && window.__protectFramesBackupAPI) {
+          backup.protectJsonPacks = window.__protectFramesBackupAPI.getJsonPacks();
+          backup.protectCustomFrames = window.__protectFramesBackupAPI.getCustomFrames();
+        }
         if (incRecipes) {
           backup.recipeTags = studioState.recipeTags;
           backup.recipeItems = studioState.recipeItems;
@@ -10046,6 +10141,7 @@
         $('exportBackupModal').classList.add('hidden');
         const notes = [];
         if (incKey) notes.push('含 Key');
+        if (incFrames && backup.protectJsonPacks) notes.push(`${backup.protectJsonPacks.length} 个模板包`);
         if (incRecipes) notes.push(`${studioState.recipeItems.length} 条提示词`);
         if (incGallery) notes.push(`${studioState.galleryItems.length} 张图`);
         showToast(notes.length ? `备份已导出（${notes.join(' · ')}）` : '备份已导出');
@@ -10060,6 +10156,11 @@
           if (Array.isArray(data.artistPresets)) { studioState.artistPresets = data.artistPresets; imported.push(`画师串 ${data.artistPresets.length}`); }
           if (Array.isArray(data.charCards)) { studioState.charCards = data.charCards; imported.push(`角色 ${data.charCards.length}`); }
           if (Array.isArray(data.vibeGroups)) { studioState.vibeGroups = data.vibeGroups; imported.push(`Vibe ${data.vibeGroups.length}`); }
+          if ((Array.isArray(data.protectJsonPacks) || Array.isArray(data.protectCustomFrames)) && window.__protectFramesBackupAPI) {
+            const resFrames = await window.__protectFramesBackupAPI.restoreAll(data.protectJsonPacks || [], data.protectCustomFrames || []);
+            if (resFrames.packCount) imported.push(`加工区模板包 ${resFrames.packCount}`);
+            if (resFrames.frameCount) imported.push(`自定义画框 ${resFrames.frameCount}`);
+          }
           if (Array.isArray(data.profiles) && data.profiles.length) {
             let updated = 0;
             data.profiles.forEach(np => {
@@ -12946,6 +13047,42 @@
           showToast('已下载示例 JSON 模板包');
         };
       }
+
+      window.__protectFramesBackupAPI = {
+        getJsonPacks: () => (window.__jsonPackState && Array.isArray(window.__jsonPackState.packs)) ? window.__jsonPackState.packs : [],
+        getCustomFrames: () => (window.__customFrameState && Array.isArray(window.__customFrameState.saved)) ? window.__customFrameState.saved : [],
+        restoreAll: async (jsonPacks, customFrames) => {
+          let packCount = 0;
+          let frameCount = 0;
+          if (Array.isArray(jsonPacks) && jsonPacks.length) {
+            for (const p of jsonPacks) {
+              if (!p || !p.id) continue;
+              const packObj = { ...p, kind: 'jsonPack' };
+              await framesPut(packObj);
+              const exist = window.__jsonPackState.packs.findIndex(x => x.id === packObj.id);
+              if (exist >= 0) window.__jsonPackState.packs[exist] = packObj;
+              else window.__jsonPackState.packs.unshift(packObj);
+              window.__jsonPackState.imgCache.delete(packObj.id + '_over');
+              window.__jsonPackState.imgCache.delete(packObj.id + '_under');
+              await preloadPackImages(packObj);
+              packCount++;
+            }
+            syncJsonPacksUI();
+          }
+          if (Array.isArray(customFrames) && customFrames.length) {
+            for (const fr of customFrames) {
+              if (!fr || !fr.id) continue;
+              await framesPut(fr);
+              const exist = window.__customFrameState.saved.findIndex(x => x.id === fr.id);
+              if (exist >= 0) window.__customFrameState.saved[exist] = fr;
+              else window.__customFrameState.saved.unshift(fr);
+              frameCount++;
+            }
+            renderSavedCustomFrames();
+          }
+          return { packCount, frameCount };
+        }
+      };
 
       framesLoadAll().then(async items => {
         const pngs = items.filter(x => x.kind !== 'jsonPack');
