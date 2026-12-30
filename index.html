@@ -1301,7 +1301,21 @@
     <div id="libPanelRecipe" class="hidden flex flex-col gap-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <span class="text-xs font-medium ui-text-secondary">纯画面提示词 + 1024px 高清 WebP 预览图；点「插入生图」自动填入（画师串与角色会后台合并）</span>
-        <button id="btnNewManualRecipe" type="button" class="ui-btn-primary px-3 py-1.5 rounded-lg text-xs font-medium">+ 手动新建提示词</button>
+        <div class="flex items-center gap-1.5 flex-wrap shrink-0">
+          <button id="btnRecipeClearSelection" type="button" class="hidden ui-btn inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium" title="清空当前勾选的提示词">
+            <span id="recipeSelectedCountText">已选 0 条</span>
+            <span class="opacity-65">· 清空</span>
+          </button>
+          <button id="btnCopyRecipesText" type="button" class="ui-btn inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium" title="勾选时仅复制已选，未勾选时按当前标签筛选复制纯文本">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span id="btnCopyRecipesTextLabel">复制纯文本</span>
+          </button>
+          <button id="btnExportRecipesTxt" type="button" class="ui-btn inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium" title="勾选时仅导出已选，未勾选时按当前标签筛选导出 .txt">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span id="btnExportRecipesTxtLabel">导出 .txt</span>
+          </button>
+          <button id="btnNewManualRecipe" type="button" class="ui-btn-primary px-3 py-1.5 rounded-lg text-xs font-medium">+ 手动新建提示词</button>
+        </div>
       </div>
       <div class="ui-panel px-3 py-2.5 flex flex-col gap-2.5">
         <div id="recipeTagFilterBar" class="flex flex-wrap items-center gap-1.5 w-full"></div>
@@ -6718,6 +6732,7 @@
         recipeItems: [],  // persisted in IndexedDB store 'recipes'
         recipeTags: [],   // persisted in localStorage: user custom tags
         activeRecipeTag: 'ALL',
+        recipeSelectedIds: new Set(),
         gallerySelectedIds: new Set(),
         pickerMulti: false,
         pickerSelectedIds: new Set(),
@@ -9461,9 +9476,147 @@
         });
       }
 
+      function formatRecipePlainText(rec) {
+        const lines = [];
+        const name = (rec.name || '未命名提示词').trim();
+        lines.push(`【${name}】`);
+        const tags = Array.isArray(rec.tags) ? rec.tags.filter(Boolean) : [];
+        if (tags.length) lines.push(`标签：${tags.join('、')}`);
+        const p = (rec.scenePrompt || '').trim();
+        if (p) lines.push(`正向提示词：${p}`);
+        const u = (rec.uc || '').trim();
+        if (u) lines.push(`负向提示词：${u}`);
+        return lines.join('\n');
+      }
+
+      function pruneRecipeSelection() {
+        if (!studioState.recipeSelectedIds) studioState.recipeSelectedIds = new Set();
+        const validIds = new Set((studioState.recipeItems || []).map(r => r.id));
+        for (const id of Array.from(studioState.recipeSelectedIds)) {
+          if (!validIds.has(id)) studioState.recipeSelectedIds.delete(id);
+        }
+      }
+
+      function applyRecipeCheckboxStyle(btn, checked, isOverlay) {
+        if (!btn) return;
+        btn.setAttribute('aria-pressed', checked ? 'true' : 'false');
+        if (checked) {
+          btn.style.backgroundColor = 'var(--text-primary)';
+          btn.style.borderColor = 'var(--text-primary)';
+          btn.style.color = 'var(--bg-surface)';
+          btn.innerHTML = '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+        } else {
+          btn.style.backgroundColor = isOverlay ? 'rgba(0,0,0,0.38)' : 'var(--bg-surface)';
+          btn.style.borderColor = isOverlay ? 'rgba(255,255,255,0.85)' : 'var(--border-strong)';
+          btn.style.color = 'transparent';
+          btn.innerHTML = '';
+        }
+      }
+
+      function syncRecipeSelectionUI() {
+        pruneRecipeSelection();
+        const sel = studioState.recipeSelectedIds;
+        const n = sel.size;
+        const clearBtn = $('btnRecipeClearSelection');
+        const countTxt = $('recipeSelectedCountText');
+        const copyLbl = $('btnCopyRecipesTextLabel');
+        const expLbl = $('btnExportRecipesTxtLabel');
+        if (clearBtn) clearBtn.classList.toggle('hidden', n === 0);
+        if (countTxt) countTxt.textContent = `已选 ${n} 条`;
+        if (copyLbl) copyLbl.textContent = n > 0 ? `复制已选 (${n})` : '复制纯文本';
+        if (expLbl) expLbl.textContent = n > 0 ? `导出已选 .txt (${n})` : '导出 .txt';
+
+        const grid = $('recipeGrid');
+        if (!grid) return;
+        grid.querySelectorAll('[data-recipe-card-id]').forEach((el) => {
+          const id = el.getAttribute('data-recipe-card-id');
+          const checked = sel.has(id);
+          el.style.outline = checked ? '2px solid var(--text-primary)' : '';
+          el.style.outlineOffset = checked ? '-2px' : '';
+          const cb = el.querySelector('[data-recipe-check-id]');
+          const isOverlay = cb && cb.getAttribute('data-overlay-check') === '1';
+          applyRecipeCheckboxStyle(cb, checked, isOverlay);
+        });
+      }
+
+      function toggleRecipeSelection(recId) {
+        if (!studioState.recipeSelectedIds) studioState.recipeSelectedIds = new Set();
+        if (studioState.recipeSelectedIds.has(recId)) {
+          studioState.recipeSelectedIds.delete(recId);
+        } else {
+          studioState.recipeSelectedIds.add(recId);
+        }
+        syncRecipeSelectionUI();
+      }
+
+      function makeRecipeCheckButton(recId, sizeClass, extraPosClass, isOverlay) {
+        const cb = document.createElement('button');
+        cb.type = 'button';
+        cb.setAttribute('data-recipe-check-id', recId);
+        cb.setAttribute('data-overlay-check', isOverlay ? '1' : '0');
+        cb.title = '勾选以单独复制或导出 .txt';
+        cb.className = `${extraPosClass} ${sizeClass} rounded-full border flex items-center justify-center shrink-0 transition`;
+        applyRecipeCheckboxStyle(cb, studioState.recipeSelectedIds && studioState.recipeSelectedIds.has(recId), isOverlay);
+        cb.onclick = (ev) => {
+          ev.stopPropagation();
+          toggleRecipeSelection(recId);
+        };
+        return cb;
+      }
+
+      if ($('btnRecipeClearSelection')) {
+        $('btnRecipeClearSelection').onclick = () => {
+          if (studioState.recipeSelectedIds) studioState.recipeSelectedIds.clear();
+          syncRecipeSelectionUI();
+        };
+      }
+
+      function getFilteredRecipesForExport() {
+        pruneRecipeSelection();
+        const allItems = studioState.recipeItems || [];
+        if (studioState.recipeSelectedIds && studioState.recipeSelectedIds.size > 0) {
+          return allItems.filter(r => studioState.recipeSelectedIds.has(r.id));
+        }
+        return studioState.activeRecipeTag === 'ALL'
+          ? allItems
+          : allItems.filter(r => Array.isArray(r.tags) && r.tags.includes(studioState.activeRecipeTag));
+      }
+
+      if ($('btnCopyRecipesText')) {
+        $('btnCopyRecipesText').onclick = () => {
+          const list = getFilteredRecipesForExport();
+          if (!list.length) { showToast('当前没有可复制的画面提示词'); return; }
+          const out = list.map(formatRecipePlainText).join('\n\n');
+          const hasSel = studioState.recipeSelectedIds && studioState.recipeSelectedIds.size > 0;
+          const prefix = hasSel ? '已选 ' : (studioState.activeRecipeTag === 'ALL' ? '' : `「${studioState.activeRecipeTag}」`);
+          copyTextSafe(out, `${prefix}共 ${list.length} 条提示词纯文本`);
+        };
+      }
+
+      if ($('btnExportRecipesTxt')) {
+        $('btnExportRecipesTxt').onclick = () => {
+          const list = getFilteredRecipesForExport();
+          if (!list.length) { showToast('当前没有可导出的画面提示词'); return; }
+          const hasSel = studioState.recipeSelectedIds && studioState.recipeSelectedIds.size > 0;
+          const tagName = hasSel ? `已选${list.length}条` : (studioState.activeRecipeTag === 'ALL' ? '全部' : studioState.activeRecipeTag);
+          const out = list.map(formatRecipePlainText).join('\n\n');
+          const blob = new Blob([out], { type: 'text/plain;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `NAI画面提示词_${tagName}_${new Date().toISOString().slice(0, 10)}.txt`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast(hasSel ? `已导出已选共 ${list.length} 条提示词 (.txt)` : `已导出「${tagName}」共 ${list.length} 条提示词 (.txt)`);
+        };
+      }
+
       function renderRecipeGrid() {
         const grid = $('recipeGrid');
         if (!grid) return;
+        pruneRecipeSelection();
         const allItems = studioState.recipeItems;
         if ($('libCountRecipe')) $('libCountRecipe').textContent = String(allItems.length);
         if (studioState.activeRecipeTag !== 'ALL' && !studioState.recipeTags.includes(studioState.activeRecipeTag)) {
@@ -9482,17 +9635,22 @@
         grid.innerHTML = '';
         if (!allItems.length) {
           grid.innerHTML = '<div class="w-full col-span-full ui-panel p-8 text-center text-xs ui-text-muted">还没有保存画面提示词～点右上角「+ 手动新建提示词」，或者去「图库」点开任意一张图再点「存提示词」。</div>';
+          syncRecipeSelectionUI();
           return;
         }
         if (!items.length) {
           grid.innerHTML = `<div class="w-full col-span-full ui-panel p-8 text-center text-xs ui-text-muted">「${studioState.activeRecipeTag}」标签下还没有提示词～编辑任意提示词即可勾选打标。</div>`;
+          syncRecipeSelectionUI();
           return;
         }
         items.forEach((rec) => {
           const origIdx = allItems.indexOf(rec);
+          const isSel = studioState.recipeSelectedIds.has(rec.id);
           if (mode === '4col') {
             const card = document.createElement('div');
             card.className = 'ui-panel overflow-hidden relative aspect-[3/4] checkerboard cursor-pointer group';
+            card.setAttribute('data-recipe-card-id', rec.id);
+            if (isSel) { card.style.outline = '2px solid var(--text-primary)'; card.style.outlineOffset = '-2px'; }
             if (rec.thumb) {
               const im = document.createElement('img');
               im.src = rec.thumb;
@@ -9502,6 +9660,7 @@
             } else {
               card.innerHTML = '<div class="w-full h-full flex items-center justify-center p-1 text-[10px] ui-text-muted text-center">纯文字</div>';
             }
+            card.appendChild(makeRecipeCheckButton(rec.id, 'w-5 h-5', 'absolute top-1.5 left-1.5 z-10', true));
             const ov = document.createElement('div');
             ov.className = 'absolute inset-x-0 bottom-0 px-1.5 py-1 bg-gradient-to-t from-black/75 via-black/35 to-transparent';
             const t = document.createElement('div');
@@ -9516,6 +9675,9 @@
           if (mode === 'capsule') {
             const cap = document.createElement('div');
             cap.className = 'ui-panel rounded-full pl-1.5 pr-1.5 py-1 inline-flex items-center gap-1.5 max-w-full cursor-pointer transition hover:opacity-90';
+            cap.setAttribute('data-recipe-card-id', rec.id);
+            if (isSel) { cap.style.outline = '2px solid var(--text-primary)'; cap.style.outlineOffset = '-2px'; }
+            cap.appendChild(makeRecipeCheckButton(rec.id, 'w-4 h-4', 'ml-0.5', false));
             if (rec.thumb) {
               const im = document.createElement('img');
               im.src = rec.thumb;
@@ -9544,6 +9706,8 @@
           }
           const card = document.createElement('div');
           card.className = 'ui-panel overflow-hidden flex flex-col';
+          card.setAttribute('data-recipe-card-id', rec.id);
+          if (isSel) { card.style.outline = '2px solid var(--text-primary)'; card.style.outlineOffset = '-2px'; }
 
           const media = document.createElement('div');
           media.className = 'relative aspect-[3/4] checkerboard overflow-hidden cursor-pointer flex items-center justify-center';
@@ -9556,9 +9720,10 @@
           } else {
             media.innerHTML = '<span class="text-[11px] ui-text-muted">纯文字提示词</span>';
           }
+          media.appendChild(makeRecipeCheckButton(rec.id, 'w-6 h-6', 'absolute top-2 left-2 z-10', true));
           if ((rec.uc || '').trim()) {
             const b = document.createElement('span');
-            b.className = 'absolute top-2 left-2 px-1.5 py-0.5 rounded text-[9px] font-medium bg-black/55 text-white';
+            b.className = 'absolute top-2 right-2 px-1.5 py-0.5 rounded text-[9px] font-medium bg-black/55 text-white';
             b.textContent = '含负向';
             media.appendChild(b);
           }
@@ -9608,6 +9773,12 @@
           useBtn.className = 'ui-btn-primary flex-1 py-1 rounded text-[10px] font-medium';
           useBtn.textContent = '插入生图';
           useBtn.onclick = () => applyRecipeToStudio(rec);
+          const copyBtn = document.createElement('button');
+          copyBtn.type = 'button';
+          copyBtn.className = 'ui-btn px-2 py-1 rounded text-[10px]';
+          copyBtn.title = '复制此条纯文本（含名称）';
+          copyBtn.textContent = '复制';
+          copyBtn.onclick = () => copyTextSafe(formatRecipePlainText(rec), `「${rec.name || '未命名提示词'}」纯文本`);
           const editBtn = document.createElement('button');
           editBtn.type = 'button';
           editBtn.className = 'ui-btn px-2 py-1 rounded text-[10px]';
@@ -9619,12 +9790,14 @@
           delBtn.textContent = '删';
           delBtn.onclick = async () => {
             studioState.recipeItems = studioState.recipeItems.filter(x => x.id !== rec.id);
+            if (studioState.recipeSelectedIds) studioState.recipeSelectedIds.delete(rec.id);
             await idbDeleteRecipe(rec.id);
             renderRecipeGrid();
             updateStorageDashboard();
             showToast('已删除画面提示词');
           };
           btns.appendChild(useBtn);
+          btns.appendChild(copyBtn);
           btns.appendChild(editBtn);
           btns.appendChild(delBtn);
 
@@ -9636,6 +9809,7 @@
           card.appendChild(body);
           grid.appendChild(card);
         });
+        syncRecipeSelectionUI();
       }
 
       function renderGalleryPage() {
