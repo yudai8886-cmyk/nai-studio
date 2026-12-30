@@ -11,6 +11,20 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="GemY Lab" />
   <meta name="theme-color" content="#f5f5f7" />
+  <script>
+    (function(){
+      try {
+        var t = localStorage.getItem('nai_guard_theme');
+        if (t !== 'day' && t !== 'night' && t !== 'paper' && t !== 'mist') {
+          t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'night' : 'day';
+        }
+        document.documentElement.setAttribute('data-theme', t);
+        if (localStorage.getItem('nai_guard_splash') !== '0') {
+          document.documentElement.setAttribute('data-splash-boot', '1');
+        }
+      } catch (_) {}
+    })();
+  </script>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <style>
     :root, [data-theme="day"] {
@@ -679,7 +693,7 @@
       position: fixed;
       inset: 0;
       z-index: 95;
-      display: flex;
+      display: none;
       flex-direction: column;
       align-items: center;
       justify-content: center;
@@ -688,8 +702,27 @@
       cursor: pointer;
       user-select: none;
       -webkit-user-select: none;
+      will-change: opacity, transform;
+      transform: translateZ(0);
       transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1),
                   transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    html[data-splash-boot="1"] #appSplashOverlay {
+      display: flex;
+    }
+    #appSplashCore {
+      opacity: 0;
+    }
+    #appSplashCore.splash-ready {
+      opacity: 1;
+    }
+    #appSplashCore .splash-emblem,
+    #appSplashCore .splash-word,
+    #appSplashCore .splash-sub,
+    #appSplashCore .splash-orb,
+    #appSplashCore .splash-ring,
+    #appSplashCore .splash-beam {
+      will-change: transform, opacity;
     }
     [data-theme="night"] #appSplashOverlay {
       background-image: radial-gradient(circle at 50% 35%, #1d2029 0%, #101114 70%);
@@ -883,7 +916,7 @@
 <body class="min-h-screen flex flex-col">
 
   <!-- Theme-Bound Random Splash Screen (tap to skip) -->
-  <div id="appSplashOverlay" class="hidden" title="轻点屏幕可跳过">
+  <div id="appSplashOverlay" title="轻点屏幕可跳过">
     <div id="appSplashCore" class="splash-core">
       <div class="splash-orb splash-orb-a"></div>
       <div class="splash-orb splash-orb-b"></div>
@@ -3228,12 +3261,13 @@
 
     function dismissSplashNow() {
       const overlay = $('appSplashOverlay');
-      if (!overlay || overlay.classList.contains('hidden')) return;
+      if (!overlay || document.documentElement.getAttribute('data-splash-boot') !== '1') return;
+      if (overlay.classList.contains('splash-leaving')) return;
       splashTimers.forEach(t => clearTimeout(t));
       splashTimers = [];
       overlay.classList.add('splash-leaving');
       splashTimers.push(setTimeout(() => {
-        overlay.classList.add('hidden');
+        document.documentElement.removeAttribute('data-splash-boot');
         overlay.classList.remove('splash-leaving');
       }, 420));
     }
@@ -3242,14 +3276,20 @@
       syncSplashToggleUI();
       const overlay = $('appSplashOverlay');
       const core = $('appSplashCore');
-      if (!overlay || !core || !isSplashEnabled()) return;
-      const pick = SPLASH_STYLES[Math.floor(Math.random() * SPLASH_STYLES.length)];
-      overlay.classList.remove('hidden', 'splash-leaving');
-      core.className = 'splash-core';
-      void core.offsetWidth;
-      core.classList.add('splash-anim-' + pick);
+      if (!overlay || !core || !isSplashEnabled()) {
+        document.documentElement.removeAttribute('data-splash-boot');
+        return;
+      }
+      document.documentElement.setAttribute('data-splash-boot', '1');
+      overlay.classList.remove('splash-leaving');
       overlay.onclick = dismissSplashNow;
-      splashTimers.push(setTimeout(dismissSplashNow, 1500));
+      const pick = SPLASH_STYLES[Math.floor(Math.random() * SPLASH_STYLES.length)];
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          core.className = 'splash-core splash-ready splash-anim-' + pick;
+          splashTimers.push(setTimeout(dismissSplashNow, 1480));
+        });
+      });
     }
 
     function createMaskCanvas(w, h) {
