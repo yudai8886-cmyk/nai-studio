@@ -7631,7 +7631,7 @@
         const val = $('studioModel').value;
         return val === 'custom' ? ($('studioCustomModel').value.trim() || 'nai-diffusion-5-full') : val;
       }
-      function isV5Model(m) { return m.includes('diffusion-5') || m.includes('-5-'); }
+      function isV5Model(m) { if (!m) return false; const s = String(m).toLowerCase(); if (s.includes('4-5') || s.includes('4.5')) return false; return s.includes('diffusion-5') || /\bv5\b/.test(s) || /(^|[^0-9])5-(full|curated|medium)/.test(s); }
       function isV5Medium(m) { return m.includes('medium'); }
 
       function updateModelAdaptation() {
