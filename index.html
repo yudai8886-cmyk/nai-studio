@@ -8577,39 +8577,114 @@
             try {
               const txt = await f.text();
               const json = JSON.parse(txt);
-              const items = Array.isArray(json.vibes) ? json.vibes : (Array.isArray(json.items) ? json.items : (Array.isArray(json) ? json : [json]));
               let missingV45 = 0;
-              items.forEach((entry, idx) => {
-                if (!entry || typeof entry !== 'object') return;
-                let encoded = '';
-                let info = 1.0;
-                const encs = entry.encodings || null;
-                if (encs) {
-                  const modelKey = encs[curModelKey] ? curModelKey : Object.keys(encs)[0];
-                  if (!encs[curModelKey]) missingV45++;
-                  const encMap = modelKey ? encs[modelKey] : null;
-                  const encKey = encMap ? Object.keys(encMap)[0] : null;
-                  if (encKey && encMap[encKey]) {
-                    encoded = encMap[encKey].encoding || '';
-                    info = encMap[encKey].params?.information_extracted ?? 1.0;
+
+              // Format A: Non-official Vibe group JSON ({ groups: { name: { vibes: [...] } }, vibeData: { id: { encodings, thumbnail } } })
+              if (json && json.groups && json.vibeData && typeof json.groups === 'object' && typeof json.vibeData === 'object') {
+                let importedGroupCount = 0;
+                let firstLoadedItems = null;
+                let firstGroupName = '';
+                for (const groupName of Object.keys(json.groups)) {
+                  const grp = json.groups[groupName];
+                  if (!grp || !Array.isArray(grp.vibes)) continue;
+                  const grpItems = [];
+                  grp.vibes.forEach((vRef, idx) => {
+                    const vData = json.vibeData[vRef.vibeDataId];
+                    if (!vData || typeof vData !== 'object') return;
+                    const encs = vData.encodings || null;
+                    let encoded = '';
+                    let info = 1.0;
+                    if (encs && typeof encs === 'object') {
+                      const modelKey = encs[curModelKey] ? curModelKey : Object.keys(encs)[0];
+                      if (!encs[curModelKey]) missingV45++;
+                      const encMap = modelKey ? encs[modelKey] : null;
+                      const encKey = encMap ? Object.keys(encMap)[0] : null;
+                      if (encKey && encMap[encKey]) {
+                        encoded = encMap[encKey].encoding || '';
+                        info = encMap[encKey].params?.information_extracted ?? 1.0;
+                      }
+                    }
+                    if (!encoded && !vData.image) return;
+                    const imgB64 = vData.image || '';
+                    const thumbUrl = vData.thumbnail || (imgB64 ? `data:image/png;base64,${imgB64}` : '');
+                    grpItems.push({
+                      id: 'vibe_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 5),
+                      name: vData.name || vRef.vibeDataId || `${groupName}-${idx + 1}`,
+                      dataUrl: thumbUrl,
+                      b64: encoded || imgB64,
+                      rawImgB64: imgB64,
+                      encodings: encs,
+                      encodedVibe: !!encoded,
+                      strength: Number(vRef.strength ?? vData.importInfo?.strength ?? 0.6),
+                      infoExtracted: Number(vRef.infoExtracted ?? info)
+                    });
+                  });
+                  if (grpItems.length) {
+                    studioState.vibeGroups.push({
+                      id: 'vg_' + Date.now() + '_' + importedGroupCount + '_' + Math.random().toString(36).slice(2, 4),
+                      name: groupName,
+                      items: JSON.parse(JSON.stringify(grpItems))
+                    });
+                    if (!firstLoadedItems) {
+                      firstLoadedItems = grpItems;
+                      firstGroupName = groupName;
+                    }
+                    importedGroupCount++;
                   }
                 }
-                const imgB64 = entry.image || entry.rawImgB64 || '';
-                const thumbUrl = entry.thumbnail || entry.dataUrl || (imgB64 ? `data:image/png;base64,${imgB64}` : '');
-                const fallbackB64 = entry.b64 || '';
-                studioState.vibes.push({
-                  id: 'vibe_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 5),
-                  name: entry.name || f.name,
-                  dataUrl: thumbUrl,
-                  b64: encoded || fallbackB64 || imgB64,
-                  rawImgB64: imgB64 || '',
-                  encodings: encs,
-                  encodedVibe: !!(encoded || entry.encodedVibe),
-                  strength: Number(entry.importInfo?.strength ?? entry.strength ?? 0.6),
-                  infoExtracted: Number(entry.infoExtracted ?? info)
+                if (firstLoadedItems) {
+                  studioState.vibes = firstLoadedItems;
+                  studioState.activeVibeGroupName = firstGroupName;
+                  saveStudioStorage();
+                  showToast(missingV45
+                    ? `已导入非官方 Vibe 组（${importedGroupCount} 组，部分不含 ${curModelKey} 编码）`
+                    : `已导入非官方 Vibe 组：${firstGroupName}（共 ${importedGroupCount} 组，${firstLoadedItems.length} 条）`);
+                } else {
+                  showToast(`文件 ${f.name} 中未找到有效 Vibe 编码`);
+                }
+              } else {
+                // Format B: Official .naiv4vibe / .naiv4vibebundle / custom array or { items }
+                const items = Array.isArray(json.vibes) ? json.vibes : (Array.isArray(json.items) ? json.items : (Array.isArray(json) ? json : [json]));
+                let validAdded = 0;
+                items.forEach((entry, idx) => {
+                  if (!entry || typeof entry !== 'object') return;
+                  let encoded = '';
+                  let info = 1.0;
+                  const encs = entry.encodings || null;
+                  if (encs) {
+                    const modelKey = encs[curModelKey] ? curModelKey : Object.keys(encs)[0];
+                    if (!encs[curModelKey]) missingV45++;
+                    const encMap = modelKey ? encs[modelKey] : null;
+                    const encKey = encMap ? Object.keys(encMap)[0] : null;
+                    if (encKey && encMap[encKey]) {
+                      encoded = encMap[encKey].encoding || '';
+                      info = encMap[encKey].params?.information_extracted ?? 1.0;
+                    }
+                  }
+                  const imgB64 = entry.image || entry.rawImgB64 || '';
+                  const thumbUrl = entry.thumbnail || entry.dataUrl || (imgB64 ? `data:image/png;base64,${imgB64}` : '');
+                  const fallbackB64 = entry.b64 || '';
+                  const finalB64 = encoded || fallbackB64 || imgB64;
+                  if (!finalB64) return;
+                  studioState.vibes.push({
+                    id: 'vibe_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 5),
+                    name: entry.name || f.name,
+                    dataUrl: thumbUrl,
+                    b64: finalB64,
+                    rawImgB64: imgB64 || '',
+                    encodings: encs,
+                    encodedVibe: !!(encoded || entry.encodedVibe),
+                    strength: Number(entry.importInfo?.strength ?? entry.strength ?? 0.6),
+                    infoExtracted: Number(entry.infoExtracted ?? info)
+                  });
+                  validAdded++;
                 });
-              });
-              showToast(missingV45 ? `已导入 ${f.name}（注意：部分不含 ${curModelKey} 编码）` : `已导入 Vibe 预设：${f.name}（${items.length} 条）`);
+                if (validAdded > 0) {
+                  showToast(missingV45 ? `已导入 ${f.name}（注意：部分不含 ${curModelKey} 编码）` : `已导入 Vibe 预设：${f.name}（${validAdded} 条）`);
+                } else {
+                  showToast(`未在 ${f.name} 中找到有效 Vibe 编码（格式可能不受支持）`);
+                }
+              }
             } catch (err) {
               showToast('无法解析该 Vibe 预设文件');
             }
@@ -9056,10 +9131,12 @@
         if (savedRecipe && Array.isArray(savedRecipe.vibes) && savedRecipe.vibes.length) {
           const grpPrefix = savedRecipe.vibeGroupName ? `【${savedRecipe.vibeGroupName}】` : '';
           const vSummary = savedRecipe.vibes.map(v => `${v.name}(强${Number(v.strength).toFixed(2)}/提${Number(v.infoExtracted).toFixed(2)})`).join(' + ');
-          infoLines.push(`Vibe（图库配方记录）：${grpPrefix}${vSummary}`);
+          infoLines.push(`Vibe（本次已发送）：${grpPrefix}${vSummary}`);
           if (meta && !metaVibeStr) {
-            infoLines.push('提示：本次发送了 Vibe，但 PNG 元数据中未见 reference_strength_multiple（可能中转站未转发或服务端未写入）');
+            infoLines.push('注：NAI V4.5 官方 PNG 元数据通常不回写 Vibe 字段，请用固定 Seed 对比开关前后的画面确认效果');
           }
+        } else if (savedRecipe && savedRecipe.vibeDebug) {
+          infoLines.push(`Vibe（本次状态）：${savedRecipe.vibeDebug}`);
         }
 
         if (infoLines.length) {
@@ -9332,12 +9409,17 @@
 
         // V4.5 Vibe Transfer
         if (!v5 && studioState.vibeEnabled !== false && studioState.vibes.length) {
-          const allEncoded = studioState.vibes.every(v => v.encodedVibe || v.encodedB64 || (v.encodings && Object.keys(v.encodings).length));
-          params.reference_image_multiple = studioState.vibes.map(v => resolveVibeEncodingForModel(v, model));
-          params.reference_strength_multiple = studioState.vibes.map(v => v.strength);
-          params.normalize_reference_strength_multiple = true;
-          if (!allEncoded) {
-            params.reference_information_extracted_multiple = studioState.vibes.map(v => v.infoExtracted);
+          const resolvedVibes = studioState.vibes
+            .map(v => ({ v, enc: resolveVibeEncodingForModel(v, model) }))
+            .filter(x => !!x.enc);
+          if (resolvedVibes.length) {
+            const allEncoded = resolvedVibes.every(({ v }) => v.encodedVibe || v.encodedB64 || (v.encodings && Object.keys(v.encodings).length));
+            params.reference_image_multiple = resolvedVibes.map(x => x.enc);
+            params.reference_strength_multiple = resolvedVibes.map(x => Number(x.v.strength ?? 0.6));
+            params.normalize_reference_strength_multiple = true;
+            if (!allEncoded) {
+              params.reference_information_extracted_multiple = resolvedVibes.map(x => Number(x.v.infoExtracted ?? 1.0));
+            }
           }
         }
 
@@ -9619,12 +9701,21 @@
               height: Number($('studioHeight').value) || 1216,
               vibeGroupName: (!isV5Model(getEffectiveModel()) && studioState.vibeEnabled !== false && studioState.vibes.length) ? (studioState.activeVibeGroupName || '') : '',
               vibes: (!isV5Model(getEffectiveModel()) && studioState.vibeEnabled !== false && studioState.vibes.length)
-                ? studioState.vibes.map(v => ({
-                    name: v.name || 'Vibe',
-                    strength: Number(v.strength ?? 0.6),
-                    infoExtracted: Number(v.infoExtracted ?? 1.0)
-                  }))
-                : []
+                ? studioState.vibes
+                    .filter(v => !!resolveVibeEncodingForModel(v, getEffectiveModel()))
+                    .map(v => ({
+                      name: v.name || 'Vibe',
+                      strength: Number(v.strength ?? 0.6),
+                      infoExtracted: Number(v.infoExtracted ?? 1.0)
+                    }))
+                : [],
+              vibeDebug: isV5Model(getEffectiveModel())
+                ? 'V5 模型自动跳过'
+                : (studioState.vibeEnabled === false
+                    ? '开关已关闭'
+                    : (!studioState.vibes.length
+                        ? '未添加 Vibe'
+                        : (studioState.vibes.some(v => !!resolveVibeEncodingForModel(v, getEffectiveModel())) ? '' : 'Vibe 编码为空（未发送）')))
             };
             const item = {
               id: 'hist_' + Date.now() + '_' + i,
