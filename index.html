@@ -1407,7 +1407,12 @@
         <div id="vibeSectionCard" class="ui-subcard p-3 flex flex-col gap-2.5">
           <div class="flex items-center justify-between gap-2">
             <div>
-              <div class="text-xs font-medium ui-text-primary">Vibe Transfer & Vibe 组</div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-medium ui-text-primary">Vibe Transfer & Vibe 组</span>
+                <button id="btnVibeEnabledToggle" type="button" role="switch" aria-checked="true" aria-label="开启或暂停 Vibe 发送" title="临时暂停或开启 Vibe（保留列表不删除）" class="inline-flex items-center cursor-pointer">
+                  <span id="vibeSwitchTrack" class="splash-switch-track on"><span class="splash-switch-thumb"></span></span>
+                </button>
+              </div>
               <div id="vibeModelNote" class="text-[11px] ui-text-muted">V4.5 专属：可混搭多张参考并打包成 Vibe 组</div>
             </div>
             <div class="flex items-center gap-1 shrink-0">
@@ -7264,6 +7269,7 @@
         activeCharIds: [],
         charCoords: {}, // { charId: { x: 0.5, y: 0.5 } }
         vibes: [], // [{ id, name, dataUrl, b64, encodedVibe, strength, infoExtracted }]
+        vibeEnabled: (() => { try { return localStorage.getItem('nai_vibe_enabled') !== '0'; } catch (_) { return true; } })(),
         vibeGroups: [], // [{ id, name, items: [...] }]
         preciseRefs: [], // [{ id, name, dataUrl, b64, type, strength, preferSameOutfit }]
         img2img: null, // { dataUrl, b64, width, height }
@@ -8366,7 +8372,29 @@
       };
 
       // ---- Vibe Transfer & Vibe Groups (V4.5) ----
+      function syncVibeEnabledUI() {
+        const on = studioState.vibeEnabled !== false;
+        const btn = $('btnVibeEnabledToggle');
+        const track = $('vibeSwitchTrack');
+        const list = $('vibeList');
+        if (btn) btn.setAttribute('aria-checked', on ? 'true' : 'false');
+        if (track) track.classList.toggle('on', on);
+        if (list) {
+          list.style.transition = 'opacity 0.2s ease';
+          list.style.opacity = on ? '1' : '0.45';
+        }
+      }
+      if ($('btnVibeEnabledToggle')) {
+        $('btnVibeEnabledToggle').onclick = () => {
+          studioState.vibeEnabled = !(studioState.vibeEnabled !== false);
+          try { localStorage.setItem('nai_vibe_enabled', studioState.vibeEnabled ? '1' : '0'); } catch (_) {}
+          syncVibeEnabledUI();
+          showToast(studioState.vibeEnabled ? '已开启 Vibe 发送' : '已暂停 Vibe 发送（列表已保留）');
+        };
+      }
+
       function renderVibeUI() {
+        syncVibeEnabledUI();
         const list = $('vibeList');
         list.innerHTML = '';
         if (!studioState.vibes.length) {
@@ -9180,7 +9208,7 @@
         }
 
         // V4.5 Vibe Transfer
-        if (!v5 && studioState.vibes.length) {
+        if (!v5 && studioState.vibeEnabled !== false && studioState.vibes.length) {
           params.reference_image_multiple = studioState.vibes.map(v => v.b64);
           params.reference_strength_multiple = studioState.vibes.map(v => v.strength);
           params.reference_information_extracted_multiple = studioState.vibes.map(v => v.infoExtracted);
