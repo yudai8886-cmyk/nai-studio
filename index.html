@@ -253,6 +253,11 @@
       transition: background-color 0.25s ease, color 0.25s ease;
     }
 
+    #charModal, #promptExpandModal, #artistModal, #metaModal, #galleryPickerModal, #saveRecipeModal, #exportBackupModal {
+      padding-top: calc(1rem + env(safe-area-inset-top, 0px));
+      padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+    }
+
     .ui-header {
       background: var(--header-bg);
       backdrop-filter: saturate(185%) blur(20px);
@@ -1597,7 +1602,7 @@
 
   <!-- Fullscreen Gallery Lightbox Modal (tap to view, swipe left/right) -->
   <div id="galleryLightboxModal" class="hidden fixed inset-0 z-[55] flex flex-col select-none" style="background: rgba(10,10,12,0.94); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);">
-    <div class="flex items-center justify-between gap-3 px-4 py-3 text-white border-b border-white/10 shrink-0">
+    <div class="flex items-center justify-between gap-3 px-4 pb-3 text-white border-b border-white/10 shrink-0" style="padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));">
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-2">
           <span id="lbCounter" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-white/15 shrink-0">1 / 1</span>
@@ -1623,7 +1628,7 @@
       </button>
     </div>
 
-    <div id="lbFooterActions" class="px-3 py-3 border-t border-white/10 shrink-0 flex items-center justify-center gap-2 flex-wrap">
+    <div id="lbFooterActions" class="px-3 pt-3 border-t border-white/10 shrink-0 flex items-center justify-center gap-2 flex-wrap" style="padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));">
       <span id="lbPreviewHint" class="hidden text-[11px] text-white/65">双指捏合缩放 · 单指拖动看细节 · 双击放大/复位</span>
       <button id="btnLbToggleSel" type="button" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-medium inline-flex items-center gap-1.5 transition">
         <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
