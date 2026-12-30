@@ -1419,7 +1419,7 @@
               <button id="btnVibePickGallery" type="button" class="ui-btn px-2 py-1 rounded-lg text-[11px]">图库</button>
               <label class="ui-btn px-2 py-1 rounded-lg text-[11px] font-medium cursor-pointer">
                 + 相册/.vibe
-                <input id="vibeFileInput" type="file" accept="image/*,.naiv4vibe,.json" multiple class="hidden" />
+                <input id="vibeFileInput" type="file" accept="image/*,.naiv4vibe,.naiv4vibebundle,.json" multiple class="hidden" />
               </label>
             </div>
           </div>
@@ -8479,20 +8479,109 @@
         });
       }
 
+      function getVibeModelKey(model) {
+        if (!model) return 'v4-5full';
+        if (model.includes('4-5-curated')) return 'v4-5curated';
+        if (model.includes('4-5-full')) return 'v4-5full';
+        if (model.includes('4-curated')) return 'v4curated';
+        if (model.includes('4-full')) return 'v4full';
+        return 'v4-5full';
+      }
+
+      function resolveVibeEncodingForModel(v, model) {
+        if (v.encodings && typeof v.encodings === 'object') {
+          const wantKey = getVibeModelKey(model);
+          const encMap = v.encodings[wantKey] || v.encodings[Object.keys(v.encodings)[0]];
+          if (encMap && typeof encMap === 'object') {
+            const entries = Object.values(encMap).filter(x => x && x.encoding);
+            if (entries.length) {
+              const targetInfo = typeof v.infoExtracted === 'number' ? v.infoExtracted : 1.0;
+              entries.sort((a, b) => {
+                const da = Math.abs((a.params?.information_extracted ?? 1.0) - targetInfo);
+                const db = Math.abs((b.params?.information_extracted ?? 1.0) - targetInfo);
+                return da - db;
+              });
+              return entries[0].encoding;
+            }
+          }
+        }
+        if (v.encodedB64) return v.encodedB64;
+        return v.b64 || '';
+      }
+
+      function arrayBufferToBase64(buf) {
+        const bytes = new Uint8Array(buf);
+        let bin = '';
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+          bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+        }
+        return btoa(bin);
+      }
+
+      async function ensureVibesEncoded(prof, model, genUrl, signal) {
+        if (isV5Model(model) || studioState.vibeEnabled === false || !studioState.vibes.length) return;
+        const encodeUrl = genUrl.replace(/\/ai\/generate-image(\?.*)?$/, '/ai/encode-vibe');
+        const wantModelKey = getVibeModelKey(model);
+        for (const v of studioState.vibes) {
+          if (v.encodings && v.encodings[wantModelKey]) continue;
+          if (v.encodedVibe && v.b64 && !v.encodings) continue;
+          if (v.encodings && !v.encodings[wantModelKey] && !v.rawImgB64) {
+            showToast(`提示：Vibe「${v.name}」未包含 ${wantModelKey} 编码，可能效果偏弱`);
+            continue;
+          }
+          const rawImg = v.rawImgB64 || (!v.encodedVibe ? v.b64 : '');
+          if (!rawImg) continue;
+          const cacheKey = `${model}|${Number(v.infoExtracted || 1).toFixed(2)}`;
+          if (v.encodedB64 && v.encodedForKey === cacheKey) continue;
+          try {
+            const encRes = await fetch(encodeUrl, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${prof.apiKey}`
+              },
+              body: JSON.stringify({
+                image: rawImg,
+                information_extracted: Number(v.infoExtracted || 1.0),
+                model
+              }),
+              signal
+            });
+            if (!encRes.ok) {
+              const errTxt = await encRes.text().catch(() => '');
+              throw new Error(`HTTP ${encRes.status} ${errTxt.slice(0, 80)}`);
+            }
+            const buf = await encRes.arrayBuffer();
+            v.encodedB64 = arrayBufferToBase64(buf);
+            v.encodedForKey = cacheKey;
+            v.encodedVibe = true;
+          } catch (encErr) {
+            if (encErr && encErr.name === 'AbortError') throw encErr;
+            showToast(`Vibe 编码接口失败（${encErr.message || '中转可能不支持 /ai/encode-vibe'}），将回退原图尝试`);
+          }
+        }
+      }
+
       $('vibeFileInput').onchange = async (e) => {
         const files = Array.from(e.target.files || []);
+        const curModel = getActiveModel();
+        const curModelKey = getVibeModelKey(curModel);
         for (const f of files) {
-          if (f.name.endsWith('.naiv4vibe') || f.name.endsWith('.json')) {
+          if (f.name.endsWith('.naiv4vibe') || f.name.endsWith('.naiv4vibebundle') || f.name.endsWith('.json')) {
             try {
               const txt = await f.text();
               const json = JSON.parse(txt);
               const items = Array.isArray(json.vibes) ? json.vibes : [json];
+              let missingV45 = 0;
               items.forEach((entry, idx) => {
                 let encoded = '';
                 let info = 1.0;
-                if (entry.encodings) {
-                  const modelKey = Object.keys(entry.encodings)[0];
-                  const encMap = modelKey ? entry.encodings[modelKey] : null;
+                const encs = entry.encodings || null;
+                if (encs) {
+                  const modelKey = encs[curModelKey] ? curModelKey : Object.keys(encs)[0];
+                  if (!encs[curModelKey]) missingV45++;
+                  const encMap = modelKey ? encs[modelKey] : null;
                   const encKey = encMap ? Object.keys(encMap)[0] : null;
                   if (encKey && encMap[encKey]) {
                     encoded = encMap[encKey].encoding || '';
@@ -8501,18 +8590,20 @@
                 }
                 const imgB64 = entry.image || '';
                 studioState.vibes.push({
-                  id: 'vibe_' + Date.now() + '_' + idx,
+                  id: 'vibe_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 5),
                   name: entry.name || f.name,
                   dataUrl: imgB64 ? `data:image/png;base64,${imgB64}` : '',
                   b64: encoded || imgB64,
+                  rawImgB64: imgB64 || '',
+                  encodings: encs,
                   encodedVibe: !!encoded,
                   strength: entry.importInfo?.strength ?? 0.6,
                   infoExtracted: info
                 });
               });
-              showToast(`已导入 Vibe 预设：${f.name}`);
+              showToast(missingV45 ? `已导入 ${f.name}（注意：部分不含 ${curModelKey} 编码）` : `已导入 Vibe 预设：${f.name}`);
             } catch (err) {
-              showToast('无法解析该 .naiv4vibe 文件');
+              showToast('无法解析该 Vibe 预设文件');
             }
           } else {
             const dataUrl = await new Promise(res => {
@@ -8526,6 +8617,7 @@
               name: f.name,
               dataUrl,
               b64,
+              rawImgB64: b64,
               encodedVibe: false,
               strength: 0.6,
               infoExtracted: 1.0
@@ -9209,9 +9301,13 @@
 
         // V4.5 Vibe Transfer
         if (!v5 && studioState.vibeEnabled !== false && studioState.vibes.length) {
-          params.reference_image_multiple = studioState.vibes.map(v => v.b64);
+          const allEncoded = studioState.vibes.every(v => v.encodedVibe || v.encodedB64 || (v.encodings && Object.keys(v.encodings).length));
+          params.reference_image_multiple = studioState.vibes.map(v => resolveVibeEncodingForModel(v, model));
           params.reference_strength_multiple = studioState.vibes.map(v => v.strength);
-          params.reference_information_extracted_multiple = studioState.vibes.map(v => v.infoExtracted);
+          params.normalize_reference_strength_multiple = true;
+          if (!allEncoded) {
+            params.reference_information_extracted_multiple = studioState.vibes.map(v => v.infoExtracted);
+          }
         }
 
         // Precise Reference
@@ -9390,13 +9486,19 @@
             if (elapsedTimer) clearInterval(elapsedTimer);
             elapsedTimer = setInterval(() => updatePhaseText(i), 1000);
 
+            studioState.abortController = new AbortController();
+            const activeModelNow = getActiveModel();
+            if (!isV5Model(activeModelNow) && studioState.vibeEnabled !== false && studioState.vibes.length) {
+              phaseLabel = '[0/3] 校验/编码 Vibe 向量';
+              updatePhaseText(i);
+              await ensureVibesEncoded(prof, activeModelNow, url, studioState.abortController.signal);
+            }
             let payload;
             try {
               payload = buildGenerateRequest(prof, curSeed);
             } catch (e) {
               throw new Error(`[参数组装出错] ${e.message}`);
             }
-            studioState.abortController = new AbortController();
             // 取消短超时限制：仅保留 5 分钟防假死兜底，随时可点「停止」手动取消
             const resetIdleTimeout = (ms = 300000) => {
               if (timeoutId) clearTimeout(timeoutId);
