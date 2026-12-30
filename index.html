@@ -8564,17 +8564,20 @@
       }
 
       $('vibeFileInput').onchange = async (e) => {
+        try {
         const files = Array.from(e.target.files || []);
-        const curModel = getActiveModel();
+        const curModel = getEffectiveModel();
         const curModelKey = getVibeModelKey(curModel);
         for (const f of files) {
-          if (f.name.endsWith('.naiv4vibe') || f.name.endsWith('.naiv4vibebundle') || f.name.endsWith('.json')) {
+          const fnameLow = (f.name || '').toLowerCase();
+          if (fnameLow.endsWith('.naiv4vibe') || fnameLow.endsWith('.naiv4vibebundle') || fnameLow.endsWith('.json')) {
             try {
               const txt = await f.text();
               const json = JSON.parse(txt);
-              const items = Array.isArray(json.vibes) ? json.vibes : [json];
+              const items = Array.isArray(json.vibes) ? json.vibes : (Array.isArray(json.items) ? json.items : (Array.isArray(json) ? json : [json]));
               let missingV45 = 0;
               items.forEach((entry, idx) => {
+                if (!entry || typeof entry !== 'object') return;
                 let encoded = '';
                 let info = 1.0;
                 const encs = entry.encodings || null;
@@ -8588,20 +8591,22 @@
                     info = encMap[encKey].params?.information_extracted ?? 1.0;
                   }
                 }
-                const imgB64 = entry.image || '';
+                const imgB64 = entry.image || entry.rawImgB64 || '';
+                const thumbUrl = entry.thumbnail || entry.dataUrl || (imgB64 ? `data:image/png;base64,${imgB64}` : '');
+                const fallbackB64 = entry.b64 || '';
                 studioState.vibes.push({
                   id: 'vibe_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 5),
                   name: entry.name || f.name,
-                  dataUrl: imgB64 ? `data:image/png;base64,${imgB64}` : '',
-                  b64: encoded || imgB64,
+                  dataUrl: thumbUrl,
+                  b64: encoded || fallbackB64 || imgB64,
                   rawImgB64: imgB64 || '',
                   encodings: encs,
-                  encodedVibe: !!encoded,
-                  strength: entry.importInfo?.strength ?? 0.6,
-                  infoExtracted: info
+                  encodedVibe: !!(encoded || entry.encodedVibe),
+                  strength: Number(entry.importInfo?.strength ?? entry.strength ?? 0.6),
+                  infoExtracted: Number(entry.infoExtracted ?? info)
                 });
               });
-              showToast(missingV45 ? `已导入 ${f.name}（注意：部分不含 ${curModelKey} 编码）` : `已导入 Vibe 预设：${f.name}`);
+              showToast(missingV45 ? `已导入 ${f.name}（注意：部分不含 ${curModelKey} 编码）` : `已导入 Vibe 预设：${f.name}（${items.length} 条）`);
             } catch (err) {
               showToast('无法解析该 Vibe 预设文件');
             }
@@ -8625,7 +8630,11 @@
           }
         }
         renderVibeUI();
-        e.target.value = '';
+        } catch (err) {
+          showToast('Vibe 导入出错：' + (err && err.message ? err.message : String(err)));
+        } finally {
+          e.target.value = '';
+        }
       };
 
       $('btnSaveVibeGroup').onclick = () => {
@@ -9487,7 +9496,7 @@
             elapsedTimer = setInterval(() => updatePhaseText(i), 1000);
 
             studioState.abortController = new AbortController();
-            const activeModelNow = getActiveModel();
+            const activeModelNow = getEffectiveModel();
             if (!isV5Model(activeModelNow) && studioState.vibeEnabled !== false && studioState.vibes.length) {
               phaseLabel = '[0/3] 校验/编码 Vibe 向量';
               updatePhaseText(i);
