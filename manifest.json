@@ -1,14 +1,14 @@
 {
-  "id": "/nai-studio/",
+  "id": "./",
   "name": "GemY Lab",
   "short_name": "GemY Lab",
   "description": "GemY Lab — NAI 私人一体机工作台",
-  "start_url": "/nai-studio/",
-  "scope": "/nai-studio/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#FFF9EE",
-  "theme_color": "#FFF9EE",
+  "background_color": "#f5f5f7",
+  "theme_color": "#f5f5f7",
   "icons": [
     {
       "src": "./icon-192.png",
