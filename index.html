@@ -9007,7 +9007,110 @@
       $('img2imgStrength').oninput = e => { $('img2imgStrengthVal').textContent = Number(e.target.value).toFixed(2); };
       $('img2imgNoise').oninput = e => { $('img2imgNoiseVal').textContent = Number(e.target.value).toFixed(2); };
 
-      // ---- Pure JS ZIP Extractor (supports NovelAI /ai/generate-image zip responses) ----
+      // ---- Pure JS ZIP + SSE Extractor (supports NovelAI ZIP, direct image, JSON, and text/event-stream relays) ----
+      function decodeBase64ToBytes(raw) {
+        const cleaned = String(raw || '').replace(/^data:[^;]+;base64,/, '').replace(/\s+/g, '');
+        const bin = atob(cleaned);
+        const arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        return arr;
+      }
+
+      async function extractImageFromBytes(bytes, diag) {
+        if (!bytes || bytes.length < 8) return null;
+        // Direct PNG / JPEG / WebP
+        if (bytes[0] === 0x89 && bytes[1] === 0x50) return new Blob([bytes], { type: 'image/png' });
+        if (bytes[0] === 0xFF && bytes[1] === 0xD8) return new Blob([bytes], { type: 'image/jpeg' });
+        if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[8] === 0x57) return new Blob([bytes], { type: 'image/webp' });
+
+        // ZIP archive (PK\x03\x04)
+        if (bytes[0] === 0x50 && bytes[1] === 0x4B && bytes[2] === 0x03 && bytes[3] === 0x04) {
+          const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+          const method = dv.getUint16(8, true);
+          let compSize = dv.getUint32(18, true);
+          const nameLen = dv.getUint16(26, true);
+          const extraLen = dv.getUint16(28, true);
+          const dataStart = 30 + nameLen + extraLen;
+
+          if (compSize === 0) {
+            for (let i = bytes.length - 22; i >= 0; i--) {
+              if (bytes[i] === 0x50 && bytes[i + 1] === 0x4B && bytes[i + 2] === 0x01 && bytes[i + 3] === 0x02) {
+                compSize = dv.getUint32(i + 20, true);
+                break;
+              }
+            }
+          }
+          const slice = compSize > 0 ? bytes.subarray(dataStart, dataStart + compSize) : bytes.subarray(dataStart);
+          if (method === 0) {
+            return new Blob([slice], { type: 'image/png' });
+          }
+          if (method === 8 && typeof DecompressionStream !== 'undefined') {
+            try {
+              const ds = new DecompressionStream('deflate-raw');
+              const writer = ds.writable.getWriter();
+              writer.write(slice);
+              writer.close();
+              const outBuf = await new Response(ds.readable).arrayBuffer();
+              return new Blob([outBuf], { type: 'image/png' });
+            } catch (e) {
+              throw new Error(`解压 ZIP 失败 (${diag}, 已收到 ${(bytes.length/1024).toFixed(1)} KB, method=8): ${e.name}: ${e.message}`);
+            }
+          }
+          throw new Error(`浏览器不支持解压该压缩流格式 (${diag}, method=${method})`);
+        }
+        return null;
+      }
+
+      function pickImagePayloadFromJson(obj) {
+        if (!obj || typeof obj !== 'object') return null;
+        const firstData = Array.isArray(obj.data) ? obj.data[0] : null;
+        if (firstData && typeof firstData === 'object') {
+          if (typeof firstData.b64_json === 'string' && firstData.b64_json.length > 64) return { kind: 'b64', val: firstData.b64_json };
+          if (typeof firstData.image === 'string' && firstData.image.length > 64) return { kind: 'b64', val: firstData.image };
+          if (typeof firstData.url === 'string' && /^https?:\/\//i.test(firstData.url)) return { kind: 'url', val: firstData.url };
+        }
+        const firstImg = Array.isArray(obj.images) ? obj.images[0] : null;
+        if (typeof firstImg === 'string' && firstImg.length > 64) {
+          return /^https?:\/\//i.test(firstImg) ? { kind: 'url', val: firstImg } : { kind: 'b64', val: firstImg };
+        }
+        if (firstImg && typeof firstImg === 'object') {
+          if (typeof firstImg.b64_json === 'string' && firstImg.b64_json.length > 64) return { kind: 'b64', val: firstImg.b64_json };
+          if (typeof firstImg.image === 'string' && firstImg.image.length > 64) return { kind: 'b64', val: firstImg.image };
+          if (typeof firstImg.url === 'string' && /^https?:\/\//i.test(firstImg.url)) return { kind: 'url', val: firstImg.url };
+        }
+        for (const k of ['image', 'img', 'b64_json', 'base64', 'png', 'webp', 'zip', 'file']) {
+          const v = obj[k];
+          if (typeof v === 'string' && v.length > 64) {
+            return /^https?:\/\//i.test(v) ? { kind: 'url', val: v } : { kind: 'b64', val: v };
+          }
+        }
+        if (typeof obj.data === 'string' && obj.data.length > 100) {
+          return /^https?:\/\//i.test(obj.data) ? { kind: 'url', val: obj.data } : { kind: 'b64', val: obj.data };
+        }
+        for (const k of ['url', 'image_url', 'imageUrl']) {
+          if (typeof obj[k] === 'string' && /^https?:\/\//i.test(obj[k])) return { kind: 'url', val: obj[k] };
+        }
+        if (obj.result && typeof obj.result === 'object') return pickImagePayloadFromJson(obj.result);
+        if (obj.payload && typeof obj.payload === 'object') return pickImagePayloadFromJson(obj.payload);
+        return null;
+      }
+
+      async function resolvePickedImage(picked, diag) {
+        if (!picked) return null;
+        if (picked.kind === 'url') {
+          try {
+            const r2 = await fetch(picked.val);
+            if (!r2.ok) throw new Error(`HTTP ${r2.status}`);
+            return await r2.blob();
+          } catch (e) {
+            throw new Error(`二次拉取图片 URL 失败 (${picked.val.slice(0, 80)}): ${e.name}: ${e.message}`);
+          }
+        }
+        const decoded = decodeBase64ToBytes(picked.val);
+        const blob = await extractImageFromBytes(decoded, diag);
+        return blob || new Blob([decoded], { type: 'image/png' });
+      }
+
       async function extractImageFromResponse(res, onProgress) {
         const ct = (res.headers.get('content-type') || 'unknown').toLowerCase();
         const cl = res.headers.get('content-length') || 'unknown';
@@ -9020,28 +9123,8 @@
           } catch (e) {
             throw new Error(`读取 JSON 失败 (${diag}): ${e.name}: ${e.message}`);
           }
-          const first = j.data && j.data[0];
-          if (first && first.b64_json) {
-            const bin = atob(first.b64_json);
-            const arr = new Uint8Array(bin.length);
-            for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-            return new Blob([arr], { type: 'image/png' });
-          }
-          if (first && first.url) {
-            try {
-              const r2 = await fetch(first.url);
-              if (!r2.ok) throw new Error(`HTTP ${r2.status}`);
-              return await r2.blob();
-            } catch (e) {
-              throw new Error(`二次拉取图片 URL 失败 (${first.url.slice(0, 80)}): ${e.name}: ${e.message}`);
-            }
-          }
-          if (j.image) {
-            const bin = atob(j.image.replace(/^data:image\/\w+;base64,/, ''));
-            const arr = new Uint8Array(bin.length);
-            for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-            return new Blob([arr], { type: 'image/png' });
-          }
+          const picked = pickImagePayloadFromJson(j);
+          if (picked) return await resolvePickedImage(picked, diag);
           throw new Error(j.message || j.error?.message || `接口返回了 JSON，但未找到图片数据 (${diag})`);
         }
 
@@ -9075,49 +9158,78 @@
           throw new Error(`读取响应体中断 (${diag}, 已收到 ${kb} KB): ${e.name}: ${e.message}`);
         }
 
-        const buf = bytes.buffer;
-        // Direct PNG / JPEG / WebP
-        if (bytes[0] === 0x89 && bytes[1] === 0x50) return new Blob([bytes], { type: 'image/png' });
-        if (bytes[0] === 0xFF && bytes[1] === 0xD8) return new Blob([bytes], { type: 'image/jpeg' });
-        if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[8] === 0x57) return new Blob([bytes], { type: 'image/webp' });
+        // 1. Direct binary image or ZIP
+        const directBlob = await extractImageFromBytes(bytes, diag);
+        if (directBlob) return directBlob;
 
-        // ZIP archive (PK\x03\x04)
-        if (bytes[0] === 0x50 && bytes[1] === 0x4B && bytes[2] === 0x03 && bytes[3] === 0x04) {
-          const dv = new DataView(buf);
-          const method = dv.getUint16(8, true);
-          let compSize = dv.getUint32(18, true);
-          const nameLen = dv.getUint16(26, true);
-          const extraLen = dv.getUint16(28, true);
-          const dataStart = 30 + nameLen + extraLen;
+        // 2. SSE (text/event-stream) — NovelAI /ai/generate-image-stream & streaming relays
+        const headSample = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(0, 120)).trimStart();
+        const looksLikeSse = ct.includes('text/event-stream') || /^(event:|data:)/i.test(headSample);
+        if (looksLikeSse) {
+          const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+          const frames = text.split(/\r?\n\r?\n/);
+          let finalCandidate = null;
+          let lastImageCandidate = null;
+          let lastErrorMsg = '';
+          const seenEvents = new Set();
+          let lastKeys = '';
 
-          // If streaming data descriptor bit is set (compSize === 0), find Central Directory (PK\x01\x02)
-          if (compSize === 0) {
-            for (let i = bytes.length - 22; i >= 0; i--) {
-              if (bytes[i] === 0x50 && bytes[i + 1] === 0x4B && bytes[i + 2] === 0x01 && bytes[i + 3] === 0x02) {
-                compSize = dv.getUint32(i + 20, true);
-                break;
-              }
+          for (const frame of frames) {
+            if (!frame.trim()) continue;
+            let evName = 'message';
+            const dataLines = [];
+            for (const line of frame.split(/\r?\n/)) {
+              if (line.startsWith('event:')) evName = line.slice(6).trim().toLowerCase();
+              else if (line.startsWith('data:')) dataLines.push(line.slice(5).trimStart());
+            }
+            if (!dataLines.length) continue;
+            seenEvents.add(evName);
+            const rawData = dataLines.join('\n').trim();
+            if (!rawData || rawData === '[DONE]') continue;
+
+            let picked = null;
+            let isFinal = /(final|complete|done|finish|result|success|output)/i.test(evName);
+
+            if (rawData.startsWith('{') || rawData.startsWith('[')) {
+              try {
+                const parsed = JSON.parse(rawData);
+                if (parsed && typeof parsed === 'object') {
+                  lastKeys = Object.keys(parsed).slice(0, 8).join(',');
+                  if (evName === 'error' || parsed.error) {
+                    lastErrorMsg = typeof parsed.error === 'string'
+                      ? parsed.error
+                      : (parsed.error?.message || parsed.message || parsed.detail || lastErrorMsg);
+                  }
+                  const et = String(parsed.event_type || parsed.type || parsed.status || '').toLowerCase();
+                  if (/(final|complete|done|finish|success)/i.test(et) || parsed.is_final === true || parsed.final === true) {
+                    isFinal = true;
+                  }
+                  picked = pickImagePayloadFromJson(parsed);
+                }
+              } catch (_) {}
+            } else if (/^data:image\//i.test(rawData) || /^(iVBOR|\/9j\/|UklGR|UEsDB)/.test(rawData)) {
+              picked = { kind: 'b64', val: rawData };
+            } else if (/^https?:\/\//i.test(rawData)) {
+              picked = { kind: 'url', val: rawData };
+            }
+
+            if (picked) {
+              lastImageCandidate = picked;
+              if (isFinal) finalCandidate = picked;
             }
           }
-          const slice = compSize > 0 ? bytes.subarray(dataStart, dataStart + compSize) : bytes.subarray(dataStart);
-          if (method === 0) {
-            return new Blob([slice], { type: 'image/png' });
+
+          const chosen = finalCandidate || lastImageCandidate;
+          if (chosen) {
+            return await resolvePickedImage(chosen, diag);
           }
-          if (method === 8 && typeof DecompressionStream !== 'undefined') {
-            try {
-              const ds = new DecompressionStream('deflate-raw');
-              const writer = ds.writable.getWriter();
-              writer.write(slice);
-              writer.close();
-              const outBuf = await new Response(ds.readable).arrayBuffer();
-              return new Blob([outBuf], { type: 'image/png' });
-            } catch (e) {
-              throw new Error(`解压 ZIP 失败 (${diag}, 已收到 ${(received/1024).toFixed(1)} KB, method=8): ${e.name}: ${e.message}`);
-            }
+          if (lastErrorMsg) {
+            throw new Error(`流式接口返回错误: ${lastErrorMsg} (${diag})`);
           }
-          throw new Error(`浏览器不支持解压该压缩流格式 (${diag}, method=${method})`);
+          throw new Error(`SSE 流式响应中未找到图片数据 (${diag}, 事件: ${Array.from(seenEvents).join(',') || 'none'}, 字段: ${lastKeys || 'none'})`);
         }
-        const preview = new TextDecoder('utf-8', { fatal: false }).decode(bytes.subarray(0, 120)).replace(/\s+/g, ' ').trim();
+
+        const preview = headSample.replace(/\s+/g, ' ').trim();
         throw new Error(`接口返回的数据不是有效图片或 ZIP (${diag}, 收到 ${received} B, 开头: "${preview}")`);
       }
 
