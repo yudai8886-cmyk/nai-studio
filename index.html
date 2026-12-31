@@ -1088,6 +1088,14 @@
               </label>
             </div>
           </div>
+          <!-- NSFW Privacy Mask Overlay (Click to reveal) -->
+          <div id="studioNsfwMask" class="hidden absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5 px-4 text-center cursor-pointer select-none transition-opacity" style="background: color-mix(in srgb, var(--bg-surface) 88%, transparent); backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);">
+            <div class="w-11 h-11 rounded-2xl flex items-center justify-center ui-subcard ui-text-primary shadow-sm">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            </div>
+            <div class="text-xs font-semibold ui-text-primary">检测到敏感提示词 · 已自动遮挡</div>
+            <div class="text-[11px] ui-text-muted">轻点此处查看原图（可在「设置」中关闭此遮罩）</div>
+          </div>
           <!-- Generating Overlay -->
           <div id="studioLoadingOverlay" class="hidden absolute inset-0 flex flex-col items-center justify-center gap-2.5 backdrop-blur-sm" style="background: color-mix(in srgb, var(--bg-surface) 78%, transparent);">
             <span class="studio-spinner w-6 h-6 ui-text-primary"></span>
@@ -1135,7 +1143,7 @@
         <button type="button" class="studio-tab-btn active" data-studio-tab="stab-prompt">提示词/角色</button>
         <button type="button" class="studio-tab-btn" data-studio-tab="stab-params">参数/构图</button>
         <button type="button" class="studio-tab-btn" data-studio-tab="stab-refs">参考/Vibe</button>
-        <button type="button" class="studio-tab-btn" data-studio-tab="stab-conn">连接/备份</button>
+        <button type="button" class="studio-tab-btn" data-studio-tab="stab-conn">设置</button>
       </div>
 
       <!-- SUBTAB 1: PROMPTS & CHARACTER CARDS -->
@@ -1500,61 +1508,113 @@
         </div>
       </div>
 
-      <!-- SUBTAB 4: CONNECTIONS (OFFICIAL / RELAY) & BACKUP -->
+      <!-- SUBTAB 4: SETTINGS (COLLAPSIBLE CONNECTIONS, BACKUP, STATS & NSFW PRIVACY MASK) -->
       <div id="stab-conn" class="studio-tab-panel hidden ui-panel p-4 flex flex-col gap-3.5">
-        <div class="border-b ui-divider pb-2">
-          <h2 class="text-sm font-medium ui-text-primary">连接方案（官方 / 拼车中转）</h2>
-          <p class="text-[11px] ui-text-muted">Key 仅保存在你的当前浏览器本地，源码中零硬编码</p>
-        </div>
+        <!-- 1. Collapsible Connection Profiles (Anti-misclick) -->
+        <div class="flex flex-col gap-2">
+          <button id="btnConnCollapseToggle" type="button" class="ui-subcard w-full px-3 py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer hover:opacity-95 transition">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <span id="connCollapseDot" class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+                <span class="text-xs font-semibold ui-text-primary">连接方案（官方 / 拼车中转）</span>
+              </div>
+              <div id="connCollapseSummary" class="text-[11px] ui-text-muted truncate mt-0.5">展开配置接口地址与 API Key（仅存本机）</div>
+            </div>
+            <svg id="connCollapseArrow" class="w-4 h-4 shrink-0 ui-text-muted transition-transform duration-200" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg>
+          </button>
 
-        <!-- Saved Profiles -->
-        <div class="flex items-center gap-1.5">
-          <select id="connProfileSelect" class="ui-select flex-1 px-2.5 py-1.5 text-xs"></select>
-          <button id="btnAddConnProfile" type="button" class="ui-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium shrink-0">+ 新方案</button>
-          <button id="btnDelConnProfile" type="button" class="ui-btn px-2 py-1.5 rounded-lg text-[11px] ui-text-muted shrink-0">删</button>
-        </div>
+          <div id="connCollapseBody" class="hidden flex flex-col gap-2.5 pt-1">
+            <div class="flex items-center gap-1.5">
+              <select id="connProfileSelect" class="ui-select flex-1 px-2.5 py-1.5 text-xs"></select>
+              <button id="btnAddConnProfile" type="button" class="ui-btn px-2.5 py-1.5 rounded-lg text-[11px] font-medium shrink-0">+ 新方案</button>
+              <button id="btnDelConnProfile" type="button" class="ui-btn px-2 py-1.5 rounded-lg text-[11px] ui-text-muted shrink-0">删</button>
+            </div>
 
-        <div class="ui-subcard p-3 flex flex-col gap-2.5">
-          <div>
-            <label for="connName" class="block text-[11px] ui-text-secondary mb-1">方案名称</label>
-            <input id="connName" type="text" class="ui-input w-full px-2.5 py-1.5 text-xs" placeholder="例如：拼车中转 A / 官方独享" />
-          </div>
-          <div>
-            <label for="connType" class="block text-[11px] ui-text-secondary mb-1">通道类型</label>
-            <select id="connType" class="ui-select w-full px-2.5 py-1.5 text-xs">
-              <option value="relay-nai">拼车 / 第三方中转（NAI 原生协议）</option>
-              <option value="official">NovelAI 官方直连 (image.novelai.net)</option>
-              <option value="openai-compat">OpenAI 兼容画图接口 (/v1/images/generations)</option>
-            </select>
-          </div>
-          <div>
-            <label for="connBaseUrl" class="block text-[11px] ui-text-secondary mb-1">接口地址 (Base URL 或完整生成 URL)</label>
-            <input id="connBaseUrl" type="url" class="ui-input w-full px-2.5 py-1.5 text-xs" placeholder="https://你的拼车地址 或 https://image.novelai.net" />
-          </div>
-          <div>
-            <label for="connApiKey" class="block text-[11px] ui-text-secondary mb-1">API Key / Persistent Token (pst-...)</label>
-            <div class="flex gap-1.5">
-              <input id="connApiKey" type="password" autocomplete="off" class="ui-input flex-1 px-2.5 py-1.5 text-xs" placeholder="粘贴你的 Key（仅存本机）" />
-              <button id="btnToggleKeyVis" type="button" class="ui-btn px-2.5 py-1.5 rounded-lg text-[11px]">显示</button>
+            <div class="ui-subcard p-3 flex flex-col gap-2.5">
+              <div>
+                <label for="connName" class="block text-[11px] ui-text-secondary mb-1">方案名称</label>
+                <input id="connName" type="text" class="ui-input w-full px-2.5 py-1.5 text-xs" placeholder="例如：拼车中转 A / 官方独享" />
+              </div>
+              <div>
+                <label for="connType" class="block text-[11px] ui-text-secondary mb-1">通道类型</label>
+                <select id="connType" class="ui-select w-full px-2.5 py-1.5 text-xs">
+                  <option value="relay-nai">拼车 / 第三方中转（NAI 原生协议）</option>
+                  <option value="official">NovelAI 官方直连 (image.novelai.net)</option>
+                  <option value="openai-compat">OpenAI 兼容画图接口 (/v1/images/generations)</option>
+                </select>
+              </div>
+              <div>
+                <label for="connBaseUrl" class="block text-[11px] ui-text-secondary mb-1">接口地址 (Base URL 或完整生成 URL)</label>
+                <input id="connBaseUrl" type="url" class="ui-input w-full px-2.5 py-1.5 text-xs" placeholder="https://你的拼车地址 或 https://image.novelai.net" />
+              </div>
+              <div>
+                <label for="connApiKey" class="block text-[11px] ui-text-secondary mb-1">API Key / Persistent Token (pst-...)</label>
+                <div class="flex gap-1.5">
+                  <input id="connApiKey" type="password" autocomplete="off" class="ui-input flex-1 px-2.5 py-1.5 text-xs" placeholder="粘贴你的 Key（仅存本机）" />
+                  <button id="btnToggleKeyVis" type="button" class="ui-btn px-2.5 py-1.5 rounded-lg text-[11px]">显示</button>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 pt-1">
+                <button id="btnSaveConn" type="button" class="ui-btn-primary flex-1 py-1.5 rounded-lg text-xs font-medium">保存此方案</button>
+                <button id="btnTestConn" type="button" class="ui-btn px-3 py-1.5 rounded-lg text-xs font-medium">测速 / 查额度</button>
+              </div>
+              <div id="connTestResult" class="hidden text-[11px] leading-relaxed px-2.5 py-1.5 rounded-lg ui-subcard"></div>
             </div>
           </div>
-          <div class="flex items-center gap-2 pt-1">
-            <button id="btnSaveConn" type="button" class="ui-btn-primary flex-1 py-1.5 rounded-lg text-xs font-medium">保存此方案</button>
-            <button id="btnTestConn" type="button" class="ui-btn px-3 py-1.5 rounded-lg text-xs font-medium">测速 / 查额度</button>
-          </div>
-          <div id="connTestResult" class="hidden text-[11px] leading-relaxed px-2.5 py-1.5 rounded-lg ui-subcard"></div>
         </div>
 
-        <!-- Backup / Restore JSON -->
+        <!-- 2. Backup / Restore JSON -->
         <div class="border-t ui-divider pt-3 flex flex-col gap-2">
           <div class="text-xs font-medium ui-text-primary">数据备份与迁移</div>
-          <p class="text-[11px] ui-text-muted">点击「导出备份」可自由勾选要打包的内容（连接方案、API Key、画师串、角色、Vibe、加工区模板包/画框、画面提示词与标签、图库图片）。</p>
+          <p class="text-[11px] ui-text-muted">点击「导出备份」可自由勾选要打包的内容（连接方案、API Key、画师串、角色、Vibe、加工区模板包/画框、画面提示词与标签、图库图片，并自动附带生图统计）。</p>
           <div class="flex items-center gap-2">
             <button id="btnExportBackup" type="button" class="ui-btn-primary inline-flex items-center justify-center gap-1.5 flex-1 py-1.5 rounded-lg text-xs font-medium"><svg class="icon-sm inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>导出备份</span></button>
             <label class="ui-btn flex-1 py-1.5 rounded-lg text-xs font-medium text-center cursor-pointer">
               <span class="inline-flex items-center justify-center gap-1.5"><svg class="icon-sm inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span>导入备份</span></span>
               <input id="importBackupInput" type="file" accept=".json" class="hidden" />
             </label>
+          </div>
+        </div>
+
+        <!-- 3. Generation Statistics (Day / Week / Month Tabbed Area Chart) -->
+        <div class="border-t ui-divider pt-3 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-xs font-medium ui-text-primary">生图统计</div>
+            <span id="statsTotalBadge" class="text-[11px] ui-text-muted">累计 0 张</span>
+          </div>
+          <div class="ui-subcard p-3 flex flex-col gap-2.5">
+            <div class="grid grid-cols-3 gap-1 p-1 rounded-lg" style="background: var(--bg-base);">
+              <button type="button" id="statsTabDay" data-stats-mode="day" class="stats-tab-btn py-1 rounded-md text-[11px] font-medium transition">近 7 天</button>
+              <button type="button" id="statsTabWeek" data-stats-mode="week" class="stats-tab-btn py-1 rounded-md text-[11px] font-medium transition">近 4 周</button>
+              <button type="button" id="statsTabMonth" data-stats-mode="month" class="stats-tab-btn py-1 rounded-md text-[11px] font-medium transition">近 6 个月</button>
+            </div>
+            <div id="statsChartWrap" class="w-full"></div>
+            <div class="border-t ui-divider pt-2 flex flex-col gap-1 text-[11px]">
+              <div class="flex items-center justify-between gap-2">
+                <span class="ui-text-muted">今日 / 本周 / 本月</span>
+                <span id="statsSummaryCounts" class="font-semibold ui-text-primary">0 · 0 · 0</span>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="ui-text-muted">历史最高单日</span>
+                <span id="statsBestDay" class="font-medium ui-text-secondary">暂无记录</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. NSFW Auto-Mask Switch (Stage Preview Only) -->
+        <div class="border-t ui-divider pt-3 flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-xs font-medium ui-text-primary">NSFW 出图遮罩</div>
+              <div class="text-[11px] ui-text-muted">检测到敏感词时先盖磨砂遮罩，点一下看图（不挡缩略图）</div>
+            </div>
+            <button id="btnNsfwMaskToggle" type="button" role="switch" aria-checked="false" aria-label="开启或关闭 NSFW 出图遮罩" class="inline-flex items-center cursor-pointer shrink-0">
+              <span id="nsfwMaskSwitchTrack" class="splash-switch-track"><span class="splash-switch-thumb"></span></span>
+            </button>
+          </div>
+          <div id="nsfwCustomWrap" class="hidden flex flex-col gap-1">
+            <input id="nsfwCustomKeywordsInput" type="text" class="ui-input w-full px-2.5 py-1.5 text-[11px]" placeholder="可选：自定义追加敏感词（英文逗号分隔，如 swimsuit, lingerie）" />
           </div>
         </div>
       </div>
@@ -7288,6 +7348,10 @@
         charCoords: {}, // { charId: { x: 0.5, y: 0.5 } }
         vibes: [], // [{ id, name, dataUrl, b64, encodedVibe, strength, infoExtracted }]
         vibeEnabled: (() => { try { return localStorage.getItem('nai_vibe_enabled') !== '0'; } catch (_) { return true; } })(),
+        nsfwMaskEnabled: (() => { try { return localStorage.getItem('nai_nsfw_mask_enabled') === '1'; } catch (_) { return false; } })(),
+        nsfwCustomKeywords: (() => { try { return localStorage.getItem('nai_nsfw_custom_words') || ''; } catch (_) { return ''; } })(),
+        statsMode: 'day',
+        genStatsLog: (() => { try { const raw = JSON.parse(localStorage.getItem('nai_gen_stats_v1') || '[]'); return Array.isArray(raw) ? raw : []; } catch (_) { return []; } })(),
         vibeGroups: [], // [{ id, name, items: [...] }]
         activeVibeGroupName: '',
         preciseRefs: [], // [{ id, name, dataUrl, b64, type, strength, preferSameOutfit }]
@@ -7642,7 +7706,7 @@
       document.querySelectorAll('.studio-tab-btn').forEach(btn => {
         btn.onclick = () => switchStudioTab(btn.dataset.studioTab);
       });
-      $('btnQuickJumpConn').onclick = () => switchStudioTab('stab-conn');
+      $('btnQuickJumpConn').onclick = () => { switchStudioTab('stab-conn'); setConnPanelOpen(true); };
 
       // ---- Model Helpers & Auto-Adaptation ----
       function getEffectiveModel() {
@@ -7732,6 +7796,29 @@
         $('studioConnLabel').textContent = ready
           ? `已就绪 · ${prof.name}`
           : `${prof.name} · 请填好地址和 Key`;
+        if ($('connCollapseDot')) {
+          $('connCollapseDot').className = `w-2 h-2 rounded-full shrink-0 ${ready ? 'bg-emerald-500' : 'bg-amber-500'}`;
+        }
+        if ($('connCollapseSummary')) {
+          $('connCollapseSummary').textContent = ready
+            ? `当前：${prof.name} · 已就绪（点此展开切换或编辑）`
+            : `当前：${prof.name} · 尚未填完地址或 Key（点此展开）`;
+        }
+      }
+
+      function setConnPanelOpen(open) {
+        const body = $('connCollapseBody');
+        const arrow = $('connCollapseArrow');
+        if (!body) return;
+        body.classList.toggle('hidden', !open);
+        if (arrow) arrow.style.transform = open ? 'rotate(180deg)' : '';
+      }
+      if ($('btnConnCollapseToggle')) {
+        $('btnConnCollapseToggle').onclick = () => {
+          const body = $('connCollapseBody');
+          if (!body) return;
+          setConnPanelOpen(body.classList.contains('hidden'));
+        };
       }
 
       $('connProfileSelect').onchange = (e) => {
@@ -9564,10 +9651,222 @@
       }
 
       // ---- Render Stage & History Strip ----
+      const DEFAULT_NSFW_WORDS = [
+        'nsfw', 'nude', 'naked', 'explicit', 'sex', 'sexual', 'nipples', 'nipple',
+        'areola', 'pussy', 'vagina', 'penis', 'cock', 'dick', 'cum', 'semen',
+        'ejaculation', 'orgasm', 'masturbation', 'hentai', 'uncensored', 'fellatio',
+        'blowjob', 'handjob', 'paizuri', 'ahegao', 'bdsm', 'bondage', 'tentacles',
+        'pubic hair', 'cameltoe', 'completely nude', 'topless', 'bottomless',
+        'r18', 'r-18', '18+', 'erotic', 'porn', 'genitals', 'exposed breasts',
+        'breasts out', 'nipple slip', '裸体', '全裸', '露点', '色情', '无码', '涩图'
+      ];
+
+      function detectNsfwPrompt(text) {
+        if (!text) return false;
+        const low = String(text).toLowerCase();
+        const custom = String(studioState.nsfwCustomKeywords || '')
+          .split(/[,，\n]+/)
+          .map(s => s.trim().toLowerCase())
+          .filter(Boolean);
+        const list = DEFAULT_NSFW_WORDS.concat(custom);
+        return list.some(kw => {
+          if (!kw) return false;
+          if (/^[a-z0-9_+ -]+$/.test(kw)) {
+            const esc = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            return new RegExp(`(^|[^a-z0-9])${esc}($|[^a-z0-9])`, 'i').test(low);
+          }
+          return low.includes(kw);
+        });
+      }
+
+      function syncNsfwMaskSettingsUI() {
+        const on = !!studioState.nsfwMaskEnabled;
+        const btn = $('btnNsfwMaskToggle');
+        const track = $('nsfwMaskSwitchTrack');
+        const wrap = $('nsfwCustomWrap');
+        const inp = $('nsfwCustomKeywordsInput');
+        if (btn) btn.setAttribute('aria-checked', on ? 'true' : 'false');
+        if (track) track.classList.toggle('on', on);
+        if (wrap) wrap.classList.toggle('hidden', !on);
+        if (inp && inp.value !== studioState.nsfwCustomKeywords) inp.value = studioState.nsfwCustomKeywords;
+      }
+
+      if ($('btnNsfwMaskToggle')) {
+        $('btnNsfwMaskToggle').onclick = () => {
+          studioState.nsfwMaskEnabled = !studioState.nsfwMaskEnabled;
+          try { localStorage.setItem('nai_nsfw_mask_enabled', studioState.nsfwMaskEnabled ? '1' : '0'); } catch (_) {}
+          syncNsfwMaskSettingsUI();
+          renderStudioStage();
+          showToast(studioState.nsfwMaskEnabled ? '已开启 NSFW 出图遮罩' : '已关闭 NSFW 出图遮罩');
+        };
+      }
+      if ($('nsfwCustomKeywordsInput')) {
+        $('nsfwCustomKeywordsInput').addEventListener('input', (e) => {
+          studioState.nsfwCustomKeywords = e.target.value;
+          try { localStorage.setItem('nai_nsfw_custom_words', studioState.nsfwCustomKeywords); } catch (_) {}
+        });
+      }
+      if ($('studioNsfwMask')) {
+        $('studioNsfwMask').onclick = () => {
+          const cur = studioState.history.find(h => h.id === studioState.currentHistoryId);
+          if (cur) cur.nsfwRevealed = true;
+          $('studioNsfwMask').classList.add('hidden');
+          $('studioStageImg').style.filter = '';
+        };
+      }
+      syncNsfwMaskSettingsUI();
+
+      // ---- Generation Statistics (Day / Week / Month Area-Line Chart) ----
+      function saveGenStatsLog() {
+        try { localStorage.setItem('nai_gen_stats_v1', JSON.stringify(studioState.genStatsLog)); } catch (_) {}
+      }
+
+      function recordGenStat(model) {
+        studioState.genStatsLog.push({ ts: Date.now(), m: model || '' });
+        saveGenStatsLog();
+        renderGenStatsUI();
+      }
+
+      function seedGenStatsFromGalleryIfEmpty() {
+        if (studioState.genStatsLog.length || !studioState.galleryItems.length) return;
+        const seeded = studioState.galleryItems
+          .map(it => ({ ts: Number(it.createdAt) || Date.now(), m: it.model || '' }))
+          .sort((a, b) => a.ts - b.ts);
+        if (seeded.length) {
+          studioState.genStatsLog = seeded;
+          saveGenStatsLog();
+          renderGenStatsUI();
+        }
+      }
+
+      function renderGenStatsUI() {
+        const wrap = $('statsChartWrap');
+        if (!wrap) return;
+        const logs = Array.isArray(studioState.genStatsLog) ? studioState.genStatsLog : [];
+        const mode = studioState.statsMode || 'day';
+
+        document.querySelectorAll('.stats-tab-btn').forEach(btn => {
+          const act = btn.dataset.statsMode === mode;
+          btn.style.background = act ? 'var(--bg-surface)' : 'transparent';
+          btn.style.color = act ? 'var(--text-primary)' : 'var(--text-muted)';
+          btn.style.boxShadow = act ? '0 1px 3px rgba(0,0,0,0.08)' : 'none';
+        });
+
+        const now = new Date();
+        const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+        const todayStart = startOfDay(now);
+        const dayOfWeek = (now.getDay() + 6) % 7; // Mon=0
+        const weekStart = todayStart - dayOfWeek * 86400000;
+        const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+
+        let todayCnt = 0, weekCnt = 0, monthCnt = 0;
+        const dayMap = new Map();
+        logs.forEach(item => {
+          const ts = Number(item.ts) || 0;
+          if (!ts) return;
+          if (ts >= todayStart) todayCnt++;
+          if (ts >= weekStart) weekCnt++;
+          if (ts >= monthStart) monthCnt++;
+          const d = new Date(ts);
+          const dk = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+          dayMap.set(dk, (dayMap.get(dk) || 0) + 1);
+        });
+
+        let bestDayKey = '', bestDayCnt = 0;
+        dayMap.forEach((cnt, dk) => {
+          if (cnt > bestDayCnt) { bestDayCnt = cnt; bestDayKey = dk; }
+        });
+
+        if ($('statsTotalBadge')) $('statsTotalBadge').textContent = `累计 ${logs.length} 张`;
+        if ($('statsSummaryCounts')) $('statsSummaryCounts').textContent = `${todayCnt} · ${weekCnt} · ${monthCnt}`;
+        if ($('statsBestDay')) {
+          $('statsBestDay').textContent = bestDayCnt
+            ? `${bestDayCnt} 张（${bestDayKey.slice(5).replace('-', '/')}）`
+            : '暂无记录';
+        }
+
+        // Build buckets by mode
+        const buckets = [];
+        if (mode === 'day') {
+          const wNames = ['日', '一', '二', '三', '四', '五', '六'];
+          for (let i = 6; i >= 0; i--) {
+            const d = new Date(todayStart - i * 86400000);
+            const dk = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+            buckets.push({ label: i === 0 ? '今' : wNames[d.getDay()], value: dayMap.get(dk) || 0 });
+          }
+        } else if (mode === 'week') {
+          for (let i = 3; i >= 0; i--) {
+            const ws = weekStart - i * 7 * 86400000;
+            const we = ws + 7 * 86400000;
+            let c = 0;
+            logs.forEach(it => { if (it.ts >= ws && it.ts < we) c++; });
+            buckets.push({ label: i === 0 ? '本周' : `前${i}周`, value: c });
+          }
+        } else {
+          for (let i = 5; i >= 0; i--) {
+            const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+            const ms = d.getTime();
+            const me = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime();
+            let c = 0;
+            logs.forEach(it => { if (it.ts >= ms && it.ts < me) c++; });
+            buckets.push({ label: `${d.getMonth() + 1}月`, value: c });
+          }
+        }
+
+        const W = 320, H = 122, padL = 24, padR = 24, topY = 22, baseY = 94;
+        const maxVal = Math.max(1, ...buckets.map(b => b.value));
+        const n = buckets.length;
+        const pts = buckets.map((b, idx) => {
+          const x = n === 1 ? W / 2 : padL + (idx * (W - padL - padR)) / (n - 1);
+          const y = baseY - (b.value / maxVal) * (baseY - topY);
+          return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), ...b };
+        });
+
+        const linePoints = pts.map(p => `${p.x},${p.y}`).join(' ');
+        const areaPath = pts.length
+          ? `M ${pts[0].x} ${pts[0].y} ` + pts.slice(1).map(p => `L ${p.x} ${p.y}`).join(' ') + ` L ${pts[pts.length - 1].x} ${baseY} L ${pts[0].x} ${baseY} Z`
+          : '';
+
+        const circles = pts.map((p, idx) => {
+          const isLast = idx === pts.length - 1;
+          const r = isLast ? 4 : 3.2;
+          const valLabel = (p.value > 0 || isLast)
+            ? `<text x="${p.x}" y="${Math.max(12, p.y - 8)}" text-anchor="middle" font-size="10.5" font-weight="${isLast ? '600' : '500'}" fill="var(--text-primary)">${p.value}</text>`
+            : '';
+          return `<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="var(--accent)" />${valLabel}<text x="${p.x}" y="112" text-anchor="middle" font-size="10.5" font-weight="${isLast ? '600' : '400'}" fill="${isLast ? 'var(--text-primary)' : 'var(--text-muted)'}">${p.label}</text>`;
+        }).join('');
+
+        wrap.innerHTML = `
+          <svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;overflow:visible;">
+            <defs>
+              <linearGradient id="gemyStatsAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.22" />
+                <stop offset="100%" stop-color="var(--accent)" stop-opacity="0.01" />
+              </linearGradient>
+            </defs>
+            <line x1="8" y1="${baseY}" x2="${W - 8}" y2="${baseY}" stroke="var(--divider)" stroke-width="1" />
+            <path d="${areaPath}" fill="url(#gemyStatsAreaGrad)" />
+            <polyline points="${linePoints}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            ${circles}
+          </svg>
+        `;
+      }
+
+      document.querySelectorAll('.stats-tab-btn').forEach(btn => {
+        btn.onclick = () => {
+          studioState.statsMode = btn.dataset.statsMode || 'day';
+          renderGenStatsUI();
+        };
+      });
+      renderGenStatsUI();
+
       function renderStudioStage() {
         const cur = studioState.history.find(h => h.id === studioState.currentHistoryId);
+        const maskEl = $('studioNsfwMask');
         if (!cur) {
           $('studioStageImg').classList.add('hidden');
+          $('studioStageImg').style.filter = '';
+          if (maskEl) maskEl.classList.add('hidden');
           $('studioEmptyState').classList.remove('hidden');
           $('btnStageToProtect').classList.add('hidden');
           $('btnStageToImg2Img').classList.add('hidden');
@@ -9578,6 +9877,9 @@
         }
         $('studioStageImg').src = cur.dataUrl;
         $('studioStageImg').classList.remove('hidden');
+        const shouldMask = !!(studioState.nsfwMaskEnabled && cur.isNsfw && !cur.nsfwRevealed);
+        if (maskEl) maskEl.classList.toggle('hidden', !shouldMask);
+        $('studioStageImg').style.filter = shouldMask ? 'blur(22px)' : '';
         $('studioEmptyState').classList.add('hidden');
         $('btnStageToProtect').classList.remove('hidden');
         $('btnStageToImg2Img').classList.remove('hidden');
@@ -9808,8 +10110,11 @@
               model: getEffectiveModel(),
               seed: curSeed,
               prompt: $('studioPrompt').value.trim(),
-              recipe: genRecipe
+              recipe: genRecipe,
+              isNsfw: detectNsfwPrompt([genRecipe.artistTags, genRecipe.scenePrompt, ...(genRecipe.charPrompts || [])].filter(Boolean).join(', ')),
+              nsfwRevealed: false
             };
+            recordGenStat(item.model);
             studioState.history.unshift(item);
             studioState.currentHistoryId = item.id;
             renderStudioStage();
@@ -10111,7 +10416,8 @@
         const backup = {
           version: 3,
           app: 'GemY Lab',
-          exportedAt: new Date().toISOString()
+          exportedAt: new Date().toISOString(),
+          genStatsLog: studioState.genStatsLog
         };
         if (incProfiles) {
           backup.profiles = studioState.profiles.map(p => ({ ...p, apiKey: incKey ? (p.apiKey || '') : '' }));
@@ -10207,6 +10513,24 @@
             }
             studioState.galleryItems.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
             imported.push(`图库 ${data.galleryItems.length}`);
+          }
+          if (Array.isArray(data.genStatsLog) && data.genStatsLog.length) {
+            const seenTs = new Set(studioState.genStatsLog.map(x => Number(x.ts)));
+            let addedStats = 0;
+            data.genStatsLog.forEach(x => {
+              const t = Number(x && x.ts);
+              if (t && !seenTs.has(t)) {
+                seenTs.add(t);
+                studioState.genStatsLog.push({ ts: t, m: x.m || '' });
+                addedStats++;
+              }
+            });
+            if (addedStats) {
+              studioState.genStatsLog.sort((a, b) => a.ts - b.ts);
+              saveGenStatsLog();
+              renderGenStatsUI();
+              imported.push(`生图统计 ${addedStats} 条`);
+            }
           }
           renderConnectionUI();
           renderArtistPresets();
@@ -12629,6 +12953,7 @@
       renderLibraryPage();
       Promise.all([idbLoadAll(), idbLoadRecipes(), idbLoadAssets()]).then(async ([items, recipes, savedAssets]) => {
         studioState.galleryItems = items;
+        seedGenStatsFromGalleryIfEmpty();
         studioState.recipeItems = recipes;
         if (savedAssets) {
           if (Array.isArray(savedAssets.artistPresets)) studioState.artistPresets = savedAssets.artistPresets;
