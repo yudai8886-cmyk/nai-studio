@@ -7290,6 +7290,24 @@
     bindVal('stitchPadding', 'stitchPaddingVal', 'px', v => state.stitch.padding = Number(v));
     bindVal('stitchRadius', 'stitchRadiusVal', 'px', v => state.stitch.radius = Number(v));
 
+    // Persist Protect watermark & pattern toggle states across reloads
+    const PROTECT_SWITCHES_KEY = 'nai_protect_switches_v1';
+    function saveProtectSwitches() {
+      try {
+        localStorage.setItem(PROTECT_SWITCHES_KEY, JSON.stringify({
+          wmEnabled: !!($('wmEnabled') && $('wmEnabled').checked),
+          patEnabled: !!($('patEnabled') && $('patEnabled').checked)
+        }));
+      } catch (_) {}
+    }
+    try {
+      const savedSw = JSON.parse(localStorage.getItem(PROTECT_SWITCHES_KEY) || 'null');
+      if (savedSw && typeof savedSw === 'object') {
+        if (typeof savedSw.wmEnabled === 'boolean' && $('wmEnabled')) $('wmEnabled').checked = savedSw.wmEnabled;
+        if (typeof savedSw.patEnabled === 'boolean' && $('patEnabled')) $('patEnabled').checked = savedSw.patEnabled;
+      }
+    } catch (_) {}
+
     [
       'wmEnabled', 'wmBlendMode', 'wmText', 'wmSubText', 'wmFont', 'wmStyle', 'wmColorMode',
       'customWmLayout', 'customWmCombine', 'customWmTintEnabled', 'customWmColor', 'customWmSourceBg',
@@ -7297,7 +7315,10 @@
       'customPatLayout', 'customPatTintEnabled', 'customPatColor', 'customPatSourceBg',
       'eraseIncludePattern', 'frameType', 'frameCaption', 'frameFont', 'frameTilt', 'frameTransparentBg', 'exportFormat'
     ].forEach(id => {
-      $(id).addEventListener('change', renderPreview);
+      $(id).addEventListener('change', () => {
+        if (id === 'wmEnabled' || id === 'patEnabled') saveProtectSwitches();
+        renderPreview();
+      });
       if ($(id).type === 'text') $(id).addEventListener('input', renderPreview);
     });
 
