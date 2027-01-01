@@ -1092,22 +1092,15 @@
       color: var(--text-primary);
     }
     .studio-loading-overlay {
-      background: color-mix(in srgb, var(--bg-base) 52%, transparent);
+      background: color-mix(in srgb, var(--bg-surface) 78%, transparent);
     }
     [data-theme="night"] .studio-loading-overlay {
-      background: rgba(10, 12, 17, 0.56);
+      background: rgba(16, 18, 24, 0.76);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
     }
-    .studio-loading-card {
-      background: rgba(255, 255, 255, 0.88);
-      border: 1px solid var(--border-default);
-      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-    }
-    [data-theme="night"] .studio-loading-card {
-      background: rgba(18, 21, 28, 0.86);
-      border: 1px solid rgba(214, 226, 245, 0.16);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.52);
+    [data-theme="night"] #studioLoadingText {
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
     }
   </style>
 </head>
@@ -1286,12 +1279,10 @@
             <div class="text-[11px] ui-text-muted">轻点此处查看原图（可在「设置」中关闭此遮罩）</div>
           </div>
           <!-- Generating Overlay -->
-          <div id="studioLoadingOverlay" class="hidden absolute inset-0 flex items-center justify-center p-4 backdrop-blur-sm studio-loading-overlay">
-            <div class="studio-loading-card rounded-2xl px-5 py-4 flex flex-col items-center justify-center gap-2.5 max-w-[85%] text-center">
-              <span class="studio-spinner w-6 h-6 ui-text-primary"></span>
-              <div id="studioLoadingText" class="text-xs font-medium ui-text-primary">正在向模型请求生图...</div>
-              <button id="btnCancelGenOverlay" type="button" class="ui-btn px-3 py-1 rounded-lg text-[11px]">取消请求</button>
-            </div>
+          <div id="studioLoadingOverlay" class="hidden absolute inset-0 flex flex-col items-center justify-center gap-2.5 backdrop-blur-sm studio-loading-overlay">
+            <span class="studio-spinner w-6 h-6 ui-text-primary"></span>
+            <div id="studioLoadingText" class="text-xs font-medium ui-text-primary">正在向模型请求生图...</div>
+            <button id="btnCancelGenOverlay" type="button" class="ui-btn px-3 py-1 rounded-lg text-[11px]">取消请求</button>
           </div>
         </div>
 
