@@ -998,6 +998,91 @@
       transform: translateX(12px);
       background: var(--accent-text-on);
     }
+
+    /* Studio horizontal big-square tile strip (Option 2 + search + star pin) */
+    .studio-hstrip {
+      display: flex;
+      gap: 0.5rem;
+      overflow-x: auto;
+      padding: 2px 2px 4px;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .studio-hstrip::-webkit-scrollbar { display: none; }
+    .studio-tile-card {
+      position: relative;
+      flex: 0 0 auto;
+      width: 78px;
+      border-radius: 14px;
+      border: 1.5px solid var(--border-default);
+      background: var(--bg-surface);
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+    }
+    .studio-tile-card:active { transform: scale(0.96); }
+    .studio-tile-card.is-active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+    [data-theme="night"] .studio-tile-card.is-active {
+      border-color: var(--knob-bg);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+    .studio-tile-imgbox {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--bg-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .studio-star-btn {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      background: rgba(15, 17, 22, 0.42);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 255, 255, 0.82);
+      transition: color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+    }
+    .studio-star-btn:active { transform: scale(0.86); }
+    .studio-star-btn.is-starred {
+      color: #fbbf24;
+      background: rgba(15, 17, 22, 0.62);
+    }
+    .studio-tile-edit-btn {
+      position: absolute;
+      bottom: 4px;
+      right: 4px;
+      width: 18px;
+      height: 18px;
+      border-radius: 6px;
+      background: rgba(15, 17, 22, 0.44);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 255, 255, 0.88);
+      transition: background-color 0.15s ease, transform 0.12s ease;
+    }
+    .studio-tile-edit-btn:active { transform: scale(0.88); }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -1240,8 +1325,12 @@
             </div>
           </div>
           <div id="artistPresetCollapseBody" class="hidden flex flex-col gap-2 pt-2 border-t ui-divider">
-            <div class="text-[10px] ui-text-muted">点选激活，生图时自动组合；收起后防误触</div>
-            <div id="artistPresetList" class="flex flex-col gap-2"></div>
+            <div class="relative flex items-center">
+              <svg class="w-3.5 h-3.5 ui-text-muted absolute left-2.5 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input id="studioArtistSearch" type="text" class="ui-input w-full pl-8 pr-7 py-1.5 text-[11px] rounded-xl" placeholder="搜索画师串名称或关键词...（点右上角 ★ 置顶）" />
+              <button id="btnClearArtistSearch" type="button" class="hidden absolute right-2 w-4 h-4 rounded-full ui-well ui-text-muted text-[10px] flex items-center justify-center" title="清空搜索">×</button>
+            </div>
+            <div id="artistPresetList" class="studio-hstrip"></div>
           </div>
         </div>
 
@@ -1310,16 +1399,22 @@
         </div>
 
         <!-- Character Card Library -->
-        <div class="border-t ui-divider pt-3 flex flex-col gap-2.5">
+        <div class="border-t ui-divider pt-3 flex flex-col gap-2">
           <div class="flex items-center justify-between gap-2">
-            <div>
-              <div class="text-xs font-medium ui-text-primary">角色卡一键切换（支持多角色分槽）</div>
-              <div class="text-[11px] ui-text-muted">点卡片启用/取消；可同时选多个角色贴贴</div>
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="text-xs font-medium ui-text-primary shrink-0">角色卡一键切换</span>
+              <span id="charSelectedBadge" class="text-[10px] px-1.5 py-0.5 rounded-md ui-badge-neutral truncate">未选</span>
             </div>
             <button id="btnNewCharCard" type="button" class="ui-btn-primary px-2.5 py-1 rounded-lg text-[11px] font-medium shrink-0">+ 新建角色</button>
           </div>
 
-          <div id="charCardGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+          <div class="relative flex items-center">
+            <svg class="w-3.5 h-3.5 ui-text-muted absolute left-2.5 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="studioCharSearch" type="text" class="ui-input w-full pl-8 pr-7 py-1.5 text-[11px] rounded-xl" placeholder="搜索角色名或外貌词...（点右上角 ★ 置顶）" />
+            <button id="btnClearCharSearch" type="button" class="hidden absolute right-2 w-4 h-4 rounded-full ui-well ui-text-muted text-[10px] flex items-center justify-center" title="清空搜索">×</button>
+          </div>
+
+          <div id="charCardGrid" class="studio-hstrip"></div>
 
           <!-- Active Characters Summary & Optional Coords -->
           <div id="activeCharBar" class="hidden ui-subcard p-2.5 flex flex-col gap-2">
@@ -8248,18 +8343,31 @@
         syncArtistCollapseUI();
         const list = $('artistPresetList');
         list.innerHTML = '';
+        const q = ($('studioArtistSearch')?.value || '').trim().toLowerCase();
+        if ($('btnClearArtistSearch')) $('btnClearArtistSearch').classList.toggle('hidden', !q);
+
         if (!studioState.artistPresets.length) {
-          list.innerHTML = '<div class="ui-well px-3 py-2.5 text-[11px] ui-text-muted text-center">暂无画师串，点右上角「+ 新增预设」或在「素材库」里添加</div>';
+          list.innerHTML = '<div class="w-full ui-well px-3 py-2.5 text-[11px] ui-text-muted text-center rounded-xl">暂无画师串，点右上角「+ 新增」或在「素材库」里添加</div>';
           updateActiveComboBar();
           if (typeof renderLibraryPage === "function") renderLibraryPage();
           return;
         }
-        studioState.artistPresets.forEach(p => {
-          const active = studioState.activeArtistIds.includes(p.id);
-          const row = document.createElement('div');
-          row.className = `ui-subcard px-2.5 py-2 flex items-center justify-between gap-2.5 transition cursor-pointer ${active ? 'border-zinc-900 dark:border-zinc-100 ring-1 ring-zinc-900/15 dark:ring-zinc-100/15' : ''}`;
 
-          const togglePreset = () => {
+        const ordered = [...studioState.artistPresets]
+          .filter(p => !q || `${p.name || ''} ${p.tags || ''} ${p.uc || ''}`.toLowerCase().includes(q))
+          .sort((a, b) => Number(!!b.starred) - Number(!!a.starred));
+
+        if (!ordered.length) {
+          list.innerHTML = '<div class="w-full ui-well px-3 py-2.5 text-[11px] ui-text-muted text-center rounded-xl">没有匹配的画师串</div>';
+          updateActiveComboBar();
+          return;
+        }
+
+        ordered.forEach(p => {
+          const active = studioState.activeArtistIds.includes(p.id);
+          const card = document.createElement('div');
+          card.className = `studio-tile-card ${active ? 'is-active' : ''}`;
+          card.onclick = () => {
             if (active) {
               studioState.activeArtistIds = studioState.activeArtistIds.filter(id => id !== p.id);
             } else {
@@ -8268,65 +8376,68 @@
             renderArtistPresets();
             saveStudioStorage();
           };
-          row.onclick = togglePreset;
 
-          const left = document.createElement('div');
-          left.className = 'flex items-center gap-2.5 min-w-0 flex-1';
+          const imgBox = document.createElement('div');
+          imgBox.className = 'studio-tile-imgbox';
           if (p.thumb) {
             const th = document.createElement('img');
             th.src = p.thumb;
-            th.className = 'w-8 h-8 rounded-lg object-cover shrink-0 border ui-border';
-            left.appendChild(th);
+            th.className = 'w-full h-full object-cover';
+            imgBox.appendChild(th);
           } else {
-            const ph = document.createElement('div');
-            ph.className = 'w-8 h-8 rounded-lg ui-well shrink-0 flex items-center justify-center ui-text-muted';
-            ph.innerHTML = '<svg class="w-4 h-4 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="13" cy="8.5" r="1" fill="currentColor"/><circle cx="16" cy="11.5" r="1" fill="currentColor"/><path d="M14.5 16.5a2 2 0 0 1-2.5 2c-1.5-.3-2-1.8-1-2.8"/></svg>';
-            left.appendChild(ph);
+            const ph = document.createElement('span');
+            ph.className = 'text-xs font-semibold ui-text-secondary px-1 text-center leading-tight';
+            ph.textContent = (p.name || '?').slice(0, 2);
+            imgBox.appendChild(ph);
           }
-          const textWrap = document.createElement('div');
-          textWrap.className = 'min-w-0 flex-1';
-          const nameEl = document.createElement('div');
-          nameEl.className = 'text-xs font-medium ui-text-primary truncate flex items-center gap-1.5';
-          nameEl.textContent = p.name;
-          if (p.uc) {
-            const tag = document.createElement('span');
-            tag.className = 'text-[9px] px-1.5 py-0.5 rounded-full ui-badge-neutral font-normal shrink-0';
-            tag.textContent = '含负向';
-            nameEl.appendChild(tag);
-          }
-          textWrap.appendChild(nameEl);
-          left.appendChild(textWrap);
 
-          const right = document.createElement('div');
-          right.className = 'flex items-center gap-2 shrink-0';
+          if (active) {
+            const chk = document.createElement('span');
+            chk.className = 'absolute top-1 left-1 w-4 h-4 rounded-full bg-black/75 text-white text-[10px] flex items-center justify-center leading-none';
+            chk.textContent = '✓';
+            imgBox.appendChild(chk);
+          }
+
+          const starBtn = document.createElement('button');
+          starBtn.type = 'button';
+          starBtn.className = `studio-star-btn ${p.starred ? 'is-starred' : ''}`;
+          starBtn.title = p.starred ? '取消星标置顶' : '星标收藏并置顶';
+          starBtn.innerHTML = p.starred
+            ? '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>'
+            : '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+          starBtn.onclick = (ev) => {
+            ev.stopPropagation();
+            p.starred = !p.starred;
+            renderArtistPresets();
+            saveStudioStorage();
+          };
+          imgBox.appendChild(starBtn);
+
+          if (p.uc) {
+            const ucTag = document.createElement('span');
+            ucTag.className = 'absolute bottom-1 left-1 text-[8px] px-1 py-0.5 rounded bg-black/55 text-white leading-none';
+            ucTag.textContent = '含负向';
+            imgBox.appendChild(ucTag);
+          }
+
           const editBtn = document.createElement('button');
           editBtn.type = 'button';
+          editBtn.className = 'studio-tile-edit-btn';
           editBtn.title = '编辑此画师串';
-          editBtn.innerHTML = '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>';
-          editBtn.className = 'p-1.5 rounded-md ui-text-muted hover:ui-text-primary hover:bg-zinc-200/60 dark:hover:bg-zinc-700/60 transition';
+          editBtn.innerHTML = '<svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>';
           editBtn.onclick = (ev) => {
             ev.stopPropagation();
             openArtistModal(p);
           };
+          imgBox.appendChild(editBtn);
 
-          const swLabel = document.createElement('label');
-          swLabel.className = 'ui-switch shrink-0';
-          swLabel.onclick = (ev) => ev.stopPropagation();
-          const swInput = document.createElement('input');
-          swInput.type = 'checkbox';
-          swInput.checked = active;
-          swInput.onchange = togglePreset;
-          const swTrack = document.createElement('span');
-          swTrack.className = 'ui-switch-track';
-          swLabel.appendChild(swInput);
-          swLabel.appendChild(swTrack);
+          const nameEl = document.createElement('div');
+          nameEl.className = 'text-[10.5px] font-medium ui-text-primary truncate w-full text-center px-0.5';
+          nameEl.textContent = p.name;
 
-          right.appendChild(editBtn);
-          right.appendChild(swLabel);
-
-          row.appendChild(left);
-          row.appendChild(right);
-          list.appendChild(row);
+          card.appendChild(imgBox);
+          card.appendChild(nameEl);
+          list.appendChild(card);
         });
         updateActiveComboBar();
         if (typeof renderLibraryPage === "function") renderLibraryPage();
@@ -8434,67 +8545,108 @@
       function renderCharCards() {
         const grid = $('charCardGrid');
         grid.innerHTML = '';
-        if (!studioState.charCards.length) {
-          grid.innerHTML = '<div class="col-span-full text-[11px] ui-text-muted py-2">还没有角色卡，点右上角「+ 新建角色」存好常用外貌词</div>';
-        }
-        studioState.charCards.forEach(c => {
-          const isActive = studioState.activeCharIds.includes(c.id);
-          const card = document.createElement('div');
-          card.className = `char-card p-2.5 flex items-center gap-2.5 cursor-pointer ${isActive ? 'active' : ''}`;
-          card.onclick = () => {
-            if (isActive) {
-              studioState.activeCharIds = studioState.activeCharIds.filter(id => id !== c.id);
-            } else {
-              if (studioState.activeCharIds.length >= 6) {
-                showToast('单张图最多同时启用 6 个角色槽');
-                return;
-              }
-              studioState.activeCharIds.push(c.id);
-              if (!studioState.charCoords[c.id]) {
-                studioState.charCoords[c.id] = { x: 0.5, y: 0.5 };
-              }
-            }
-            renderCharCards();
-            saveStudioStorage();
-          };
+        const q = ($('studioCharSearch')?.value || '').trim().toLowerCase();
+        if ($('btnClearCharSearch')) $('btnClearCharSearch').classList.toggle('hidden', !q);
 
-          const av = document.createElement('div');
-          av.className = 'w-10 h-10 rounded-lg overflow-hidden shrink-0 flex items-center justify-center border ui-divider text-xs font-semibold ui-text-secondary';
-          av.style.background = 'var(--bg-surface)';
-          if (c.avatar) {
-            const img = document.createElement('img');
-            img.src = c.avatar;
-            img.className = 'w-full h-full object-cover';
-            av.appendChild(img);
+        const activeCount = studioState.activeCharIds.filter(id => studioState.charCards.some(c => c.id === id)).length;
+        if ($('charSelectedBadge')) {
+          if (activeCount > 0) {
+            $('charSelectedBadge').textContent = `已选 ${activeCount} / 6`;
+            $('charSelectedBadge').className = 'text-[10px] px-1.5 py-0.5 rounded-md ui-pill font-medium truncate';
           } else {
-            av.textContent = (c.name || '?').slice(0, 1);
+            $('charSelectedBadge').textContent = studioState.charCards.length ? `共 ${studioState.charCards.length} 张` : '暂无';
+            $('charSelectedBadge').className = 'text-[10px] px-1.5 py-0.5 rounded-md ui-badge-neutral truncate';
+          }
+        }
+
+        if (!studioState.charCards.length) {
+          grid.innerHTML = '<div class="w-full ui-well px-3 py-2.5 text-[11px] ui-text-muted text-center rounded-xl">还没有角色卡，点右上角「+ 新建角色」存好常用外貌词</div>';
+        } else {
+          const ordered = [...studioState.charCards]
+            .filter(c => !q || `${c.name || ''} ${c.prompt || ''} ${c.uc || ''}`.toLowerCase().includes(q))
+            .sort((a, b) => Number(!!b.starred) - Number(!!a.starred));
+
+          if (!ordered.length) {
+            grid.innerHTML = '<div class="w-full ui-well px-3 py-2.5 text-[11px] ui-text-muted text-center rounded-xl">没有匹配的角色卡</div>';
           }
 
-          const info = document.createElement('div');
-          info.className = 'min-w-0 flex-1';
-          const nm = document.createElement('div');
-          nm.className = 'text-xs font-medium ui-text-primary truncate';
-          nm.textContent = c.name;
-          const pr = document.createElement('div');
-          pr.className = 'text-[10px] ui-text-muted truncate';
-          pr.textContent = c.prompt;
-          info.appendChild(nm);
-          info.appendChild(pr);
+          ordered.forEach(c => {
+            const isActive = studioState.activeCharIds.includes(c.id);
+            const card = document.createElement('div');
+            card.className = `studio-tile-card ${isActive ? 'is-active' : ''}`;
+            card.onclick = () => {
+              if (isActive) {
+                studioState.activeCharIds = studioState.activeCharIds.filter(id => id !== c.id);
+              } else {
+                if (studioState.activeCharIds.length >= 6) {
+                  showToast('单张图最多同时启用 6 个角色槽');
+                  return;
+                }
+                studioState.activeCharIds.push(c.id);
+                if (!studioState.charCoords[c.id]) {
+                  studioState.charCoords[c.id] = { x: 0.5, y: 0.5 };
+                }
+              }
+              renderCharCards();
+              saveStudioStorage();
+            };
 
-          const editBtn = document.createElement('button');
-          editBtn.type = 'button';
-          editBtn.className = 'ui-btn px-2 py-1 rounded text-[10px] shrink-0';
-          editBtn.textContent = '编辑';
-          editBtn.onclick = (ev) => {
-            ev.stopPropagation();
-            openCharModal(c);
-          };
+            const imgBox = document.createElement('div');
+            imgBox.className = 'studio-tile-imgbox';
+            if (c.avatar) {
+              const img = document.createElement('img');
+              img.src = c.avatar;
+              img.className = 'w-full h-full object-cover';
+              imgBox.appendChild(img);
+            } else {
+              const ph = document.createElement('span');
+              ph.className = 'text-base font-bold ui-text-secondary';
+              ph.textContent = (c.name || '?').slice(0, 1);
+              imgBox.appendChild(ph);
+            }
 
-          card.appendChild(av);
-          card.appendChild(info);
-          card.appendChild(editBtn);
-          grid.appendChild(card);
-        });
+            if (isActive) {
+              const chk = document.createElement('span');
+              chk.className = 'absolute top-1 left-1 w-4 h-4 rounded-full bg-black/75 text-white text-[10px] flex items-center justify-center leading-none';
+              chk.textContent = '✓';
+              imgBox.appendChild(chk);
+            }
+
+            const starBtn = document.createElement('button');
+            starBtn.type = 'button';
+            starBtn.className = `studio-star-btn ${c.starred ? 'is-starred' : ''}`;
+            starBtn.title = c.starred ? '取消星标置顶' : '星标收藏并置顶';
+            starBtn.innerHTML = c.starred
+              ? '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>'
+              : '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>';
+            starBtn.onclick = (ev) => {
+              ev.stopPropagation();
+              c.starred = !c.starred;
+              renderCharCards();
+              saveStudioStorage();
+            };
+            imgBox.appendChild(starBtn);
+
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = 'studio-tile-edit-btn';
+            editBtn.title = '编辑此角色卡';
+            editBtn.innerHTML = '<svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>';
+            editBtn.onclick = (ev) => {
+              ev.stopPropagation();
+              openCharModal(c);
+            };
+            imgBox.appendChild(editBtn);
+
+            const nm = document.createElement('div');
+            nm.className = 'text-[10.5px] font-medium ui-text-primary truncate w-full text-center px-0.5';
+            nm.textContent = c.name;
+
+            card.appendChild(imgBox);
+            card.appendChild(nm);
+            grid.appendChild(card);
+          });
+        }
 
         // Active char slots bar
         const activeChars = studioState.activeCharIds
@@ -8597,6 +8749,10 @@
       };
 
       $('btnNewCharCard').onclick = () => openCharModal(null);
+      if ($('studioArtistSearch')) $('studioArtistSearch').oninput = () => renderArtistPresets();
+      if ($('btnClearArtistSearch')) $('btnClearArtistSearch').onclick = () => { $('studioArtistSearch').value = ''; renderArtistPresets(); };
+      if ($('studioCharSearch')) $('studioCharSearch').oninput = () => renderCharCards();
+      if ($('btnClearCharSearch')) $('btnClearCharSearch').onclick = () => { $('studioCharSearch').value = ''; renderCharCards(); };
       $('btnCloseCharModal').onclick = () => $('charModal').classList.add('hidden');
       $('btnCancelCharModal').onclick = () => $('charModal').classList.add('hidden');
       $('btnClearActiveChars').onclick = () => {
