@@ -1387,28 +1387,48 @@
           </div>
         </div>
 
-        <!-- Steps & CFG -->
-        <div class="ui-subcard p-3 flex flex-col gap-3">
-          <div>
-            <div class="flex justify-between text-xs mb-1">
-              <span class="ui-text-secondary">迭代步数 (Steps)</span>
-              <span id="studioStepsVal" class="font-medium ui-text-primary">28</span>
+        <!-- Steps & CFG (默认折叠防误触) -->
+        <div class="ui-subcard p-3 flex flex-col">
+          <button id="btnToggleSamplingCollapse" type="button" class="w-full flex items-center justify-between gap-2 text-left cursor-pointer">
+            <div class="min-w-0">
+              <div class="text-xs font-medium ui-text-primary">步数与采样微调</div>
+              <div id="studioSamplingSummary" class="text-[11px] ui-text-muted mt-0.5 truncate">28 步 · CFG 5.5 · Rescale 0.00</div>
             </div>
-            <input id="studioSteps" type="range" min="1" max="50" value="28" class="w-full" />
-          </div>
-          <div>
-            <div class="flex justify-between text-xs mb-1">
-              <span class="ui-text-secondary">提示词相关性 (Prompt Guidance / CFG)</span>
-              <span id="studioScaleVal" class="font-medium ui-text-primary">5.5</span>
+            <span id="samplingCollapseLabel" class="text-[11px] ui-text-secondary shrink-0 px-2 py-0.5 rounded-full ui-pill">展开 ▾</span>
+          </button>
+
+          <div id="studioSamplingBody" class="hidden flex flex-col gap-3 pt-3 mt-2.5 border-t ui-divider">
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="ui-text-secondary">迭代步数 (Steps)</span>
+                <span id="studioStepsVal" class="font-medium ui-text-primary">28</span>
+              </div>
+              <input id="studioSteps" type="range" min="1" max="28" value="28" class="w-full" />
             </div>
-            <input id="studioScale" type="range" min="1" max="10" step="0.1" value="5.5" class="w-full" />
-          </div>
-          <div id="studioRescaleRow">
-            <div class="flex justify-between text-xs mb-1">
-              <span class="ui-text-secondary">CFG Rescale（防过曝油腻）</span>
-              <span id="studioRescaleVal" class="font-medium ui-text-primary">0.00</span>
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="ui-text-secondary">提示词相关性 (Prompt Guidance / CFG)</span>
+                <span id="studioScaleVal" class="font-medium ui-text-primary">5.5</span>
+              </div>
+              <input id="studioScale" type="range" min="1" max="10" step="0.1" value="5.5" class="w-full" />
             </div>
-            <input id="studioRescale" type="range" min="0" max="1" step="0.05" value="0" class="w-full" />
+            <div id="studioRescaleRow">
+              <div class="flex justify-between text-xs mb-1">
+                <span class="ui-text-secondary">CFG Rescale（防过曝油腻）</span>
+                <span id="studioRescaleVal" class="font-medium ui-text-primary">0.00</span>
+              </div>
+              <input id="studioRescale" type="range" min="0" max="1" step="0.05" value="0" class="w-full" />
+            </div>
+            <div id="studioHighStepsRow" class="pt-2.5 border-t border-dashed ui-divider flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-[11px] font-medium ui-text-secondary">允许步数超过 28</div>
+                <div class="text-[10px] ui-text-muted">开启后上限提至 50 步（超出 28 步会额外扣点）</div>
+              </div>
+              <label class="ui-switch shrink-0" title="允许迭代步数超过 28 步">
+                <input id="studioUnlockHighSteps" type="checkbox" />
+                <span class="ui-switch-track"></span>
+              </label>
+            </div>
           </div>
         </div>
 
@@ -7688,7 +7708,14 @@
             if (d.qualityToggle != null && $('studioQualityToggle')) $('studioQualityToggle').checked = !!d.qualityToggle;
             if (d.width && $('studioWidth')) $('studioWidth').value = d.width;
             if (d.height && $('studioHeight')) $('studioHeight').value = d.height;
-            if (d.steps && $('studioSteps')) { $('studioSteps').value = d.steps; $('studioStepsVal').textContent = d.steps; }
+            if ($('studioUnlockHighSteps')) $('studioUnlockHighSteps').checked = !!d.unlockHighSteps;
+            if ($('studioSteps')) $('studioSteps').max = d.unlockHighSteps ? '50' : '28';
+            if (d.steps && $('studioSteps')) {
+              const maxS = d.unlockHighSteps ? 50 : 28;
+              const safeSteps = Math.min(maxS, Math.max(1, Number(d.steps) || 28));
+              $('studioSteps').value = safeSteps;
+              $('studioStepsVal').textContent = safeSteps;
+            }
             if (d.scale && $('studioScale')) { $('studioScale').value = d.scale; $('studioScaleVal').textContent = Number(d.scale).toFixed(1); }
             if (d.rescale != null && $('studioRescale')) { $('studioRescale').value = d.rescale; $('studioRescaleVal').textContent = Number(d.rescale).toFixed(2); }
             if (d.sampler && $('studioSampler')) $('studioSampler').value = d.sampler;
@@ -7726,6 +7753,7 @@
               width: Number($('studioWidth').value) || 832,
               height: Number($('studioHeight').value) || 1216,
               steps: Number($('studioSteps').value) || 28,
+              unlockHighSteps: $('studioUnlockHighSteps') ? $('studioUnlockHighSteps').checked : false,
               scale: Number($('studioScale').value) || 5.5,
               rescale: Number($('studioRescale').value) || 0,
               sampler: $('studioSampler').value,
@@ -7815,6 +7843,35 @@
       function isV5Model(m) { if (!m) return false; const s = String(m).toLowerCase(); if (s.includes('4-5') || s.includes('4.5')) return false; return s.includes('diffusion-5') || /\bv5\b/.test(s) || /(^|[^0-9])5-(full|curated|medium)/.test(s); }
       function isV5Medium(m) { return m.includes('medium'); }
 
+      function updateSamplingSummary() {
+        const el = $('studioSamplingSummary');
+        if (!el) return;
+        const med = isV5Medium(getEffectiveModel());
+        const scale = (Number($('studioScale')?.value) || 5.5).toFixed(1);
+        const rescale = (Number($('studioRescale')?.value) || 0).toFixed(2);
+        if (med) {
+          el.textContent = `14 步 (锁定) · CFG ${scale}`;
+          return;
+        }
+        const steps = Number($('studioSteps')?.value) || 28;
+        const stepsLabel = steps > 28 ? `${steps} 步 (超28)` : `${steps} 步`;
+        el.textContent = `${stepsLabel} · CFG ${scale} · Rescale ${rescale}`;
+      }
+
+      function syncHighStepsUnlock(clampIfLocked = true) {
+        const stepsInput = $('studioSteps');
+        if (!stepsInput) return;
+        const unlocked = !!($('studioUnlockHighSteps') && $('studioUnlockHighSteps').checked);
+        stepsInput.max = unlocked ? '50' : '28';
+        if (!unlocked && clampIfLocked && Number(stepsInput.value) > 28) {
+          stepsInput.value = 28;
+          if (!isV5Medium(getEffectiveModel()) && $('studioStepsVal')) {
+            $('studioStepsVal').textContent = '28';
+          }
+        }
+        updateSamplingSummary();
+      }
+
       function updateModelAdaptation() {
         const m = getEffectiveModel();
         $('studioCustomModel').classList.toggle('hidden', $('studioModel').value !== 'custom');
@@ -7835,12 +7892,17 @@
           $('studioModelHint').textContent = 'V5 Medium 省额档：官方固定 14 步 + Euler Ancestral，不发送负向词和 Rescale（可用 -3::标签:: 替代负向词）。';
           $('studioSteps').value = 14; $('studioStepsVal').textContent = '14 (锁定)';
           $('studioSteps').disabled = true;
+          if ($('studioUnlockHighSteps')) $('studioUnlockHighSteps').disabled = true;
+          if ($('studioHighStepsRow')) $('studioHighStepsRow').classList.add('opacity-50');
           $('studioSampler').value = 'k_euler_ancestral';
           $('studioSampler').disabled = true;
           $('studioUcBlock').classList.add('opacity-50');
           $('studioRescaleRow').classList.add('opacity-50');
         } else {
           $('studioSteps').disabled = false;
+          if ($('studioUnlockHighSteps')) $('studioUnlockHighSteps').disabled = false;
+          if ($('studioHighStepsRow')) $('studioHighStepsRow').classList.remove('opacity-50');
+          syncHighStepsUnlock(true);
           $('studioSampler').disabled = false;
           $('studioStepsVal').textContent = $('studioSteps').value;
           $('studioUcBlock').classList.remove('opacity-50');
@@ -7851,6 +7913,7 @@
             $('studioModelHint').textContent = 'V4.5：完整支持 Vibe Transfer / Vibe 组、精确参考、多角色分槽与 Variety+ 多样性增强。';
           }
         }
+        updateSamplingSummary();
 
         // Vibe section visual hint
         $('vibeModelNote').textContent = v5
@@ -9598,8 +9661,10 @@
         if (c.prompt) $('studioPrompt').value = c.prompt;
         if (c.uc) $('studioUc').value = c.uc;
         if (c.steps && !isV5Medium(getEffectiveModel())) {
-          $('studioSteps').value = c.steps;
-          $('studioStepsVal').textContent = c.steps;
+          const maxS = ($('studioUnlockHighSteps') && $('studioUnlockHighSteps').checked) ? 50 : 28;
+          const clampedSteps = Math.min(maxS, Math.max(1, Number(c.steps) || 28));
+          $('studioSteps').value = clampedSteps;
+          $('studioStepsVal').textContent = clampedSteps;
         }
         if (c.scale) {
           $('studioScale').value = c.scale;
@@ -9609,6 +9674,7 @@
         if (c.width) $('studioWidth').value = c.width;
         if (c.height) $('studioHeight').value = c.height;
         $('metaModal').classList.add('hidden');
+        updateSamplingSummary();
         renderArtistPresets();
         saveStudioStorage();
         showToast('已一键填回原图参数');
@@ -10160,6 +10226,13 @@
           return;
         }
 
+        const medForGuard = isV5Medium(getEffectiveModel());
+        const guardSteps = medForGuard ? 14 : (Number($('studioSteps').value) || 28);
+        if (!medForGuard && guardSteps > 28) {
+          const ok = confirm(`当前迭代步数为 ${guardSteps} 步（超出 28 步免费档，会额外扣点）。\n\n确定要继续开始生图吗？`);
+          if (!ok) return;
+        }
+
         $('studioErrorBox').classList.add('hidden');
         studioState.isGenerating = true;
         studioState.stopRequested = false;
@@ -10497,9 +10570,25 @@
       // Parameter UI Bindings
       $('studioModel').onchange = updateModelAdaptation;
       $('studioCustomModel').oninput = updateModelAdaptation;
-      $('studioSteps').oninput = e => { $('studioStepsVal').textContent = e.target.value; saveStudioStorage(); };
-      $('studioScale').oninput = e => { $('studioScaleVal').textContent = Number(e.target.value).toFixed(1); saveStudioStorage(); };
-      $('studioRescale').oninput = e => { $('studioRescaleVal').textContent = Number(e.target.value).toFixed(2); saveStudioStorage(); };
+      $('studioSteps').oninput = e => { $('studioStepsVal').textContent = e.target.value; updateSamplingSummary(); saveStudioStorage(); };
+      $('studioScale').oninput = e => { $('studioScaleVal').textContent = Number(e.target.value).toFixed(1); updateSamplingSummary(); saveStudioStorage(); };
+      $('studioRescale').oninput = e => { $('studioRescaleVal').textContent = Number(e.target.value).toFixed(2); updateSamplingSummary(); saveStudioStorage(); };
+      if ($('btnToggleSamplingCollapse') && $('studioSamplingBody')) {
+        $('btnToggleSamplingCollapse').onclick = () => {
+          const body = $('studioSamplingBody');
+          const isHidden = body.classList.toggle('hidden');
+          if ($('samplingCollapseLabel')) {
+            $('samplingCollapseLabel').textContent = isHidden ? '展开 ▾' : '收起 ▴';
+          }
+        };
+      }
+      if ($('studioUnlockHighSteps')) {
+        $('studioUnlockHighSteps').onchange = () => {
+          syncHighStepsUnlock(true);
+          saveStudioStorage();
+          showToast($('studioUnlockHighSteps').checked ? '已放开步数上限至 50（超出 28 步会额外扣点）' : '已恢复 28 步免费档上限');
+        };
+      }
       $('studioVariety').onchange = updateModelAdaptation;
       $('btnClearSeed').onclick = () => { $('studioSeed').value = ''; showToast('已恢复随机 Seed'); };
       $('btnSwapSize').onclick = () => {
