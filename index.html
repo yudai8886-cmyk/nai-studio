@@ -7862,12 +7862,13 @@
         const stepsInput = $('studioSteps');
         if (!stepsInput) return;
         const unlocked = !!($('studioUnlockHighSteps') && $('studioUnlockHighSteps').checked);
+        const prevVal = Number(stepsInput.value) || 28;
         stepsInput.max = unlocked ? '50' : '28';
-        if (!unlocked && clampIfLocked && Number(stepsInput.value) > 28) {
-          stepsInput.value = 28;
-          if (!isV5Medium(getEffectiveModel()) && $('studioStepsVal')) {
-            $('studioStepsVal').textContent = '28';
-          }
+        if (!unlocked && clampIfLocked && prevVal > 28) {
+          stepsInput.value = '28';
+        }
+        if (!isV5Medium(getEffectiveModel()) && $('studioStepsVal')) {
+          $('studioStepsVal').textContent = stepsInput.value;
         }
         updateSamplingSummary();
       }
