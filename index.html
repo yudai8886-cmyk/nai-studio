@@ -5543,8 +5543,63 @@
         // 1. Draw base slots
         baseSlots.forEach((slot, idx) => drawSlot(slot, idx === 0, idx));
 
-        // 2. Draw procedural effects (e.g., frostedTear)
-        rawEffects.forEach((ef) => {
+        // 2. Draw procedural effects (e.g., mistMask, frostedTear)
+        rawEffects.forEach((ef, efIdx) => {
+          if (ef && ef.type === 'mistMask') {
+            const blurDiv = Math.max(4, Math.min(32, Number(ef.blurScale) || 14));
+            const blurPx = Math.max(4, Math.min(48, Number(ef.blurPx) || 18));
+            const smallW = Math.max(24, Math.round(cw / blurDiv));
+            const smallH = Math.max(24, Math.round(ch / blurDiv));
+            const tmpSmall = document.createElement('canvas');
+            tmpSmall.width = smallW;
+            tmpSmall.height = smallH;
+            const sCtx = tmpSmall.getContext('2d');
+            sCtx.imageSmoothingEnabled = true;
+            sCtx.imageSmoothingQuality = 'high';
+            sCtx.drawImage(out, 0, 0, smallW, smallH);
+
+            const frostCanvas = document.createElement('canvas');
+            frostCanvas.width = cw;
+            frostCanvas.height = ch;
+            const fCtx = frostCanvas.getContext('2d');
+            fCtx.imageSmoothingEnabled = true;
+            fCtx.imageSmoothingQuality = 'high';
+            try { fCtx.filter = `blur(${blurPx}px) saturate(1.06) brightness(1.05)`; } catch (_) {}
+            fCtx.drawImage(tmpSmall, -cw * 0.04, -ch * 0.04, cw * 1.08, ch * 1.08);
+            try { fCtx.filter = 'none'; } catch (_) {}
+
+            if (ef.mistColor) {
+              fCtx.save();
+              fCtx.fillStyle = ef.mistColor;
+              fCtx.fillRect(0, 0, cw, ch);
+              fCtx.restore();
+            }
+
+            const texImg = window.__jsonPackState.imgCache.get(pack.id + '_eftex_' + efIdx);
+            if (texImg && texImg.naturalWidth) {
+              fCtx.save();
+              fCtx.globalCompositeOperation = ef.textureBlend || 'overlay';
+              fCtx.globalAlpha = ef.textureAlpha != null ? Number(ef.textureAlpha) : 0.78;
+              const sc = Math.max(cw / texImg.naturalWidth, ch / texImg.naturalHeight);
+              const tw = texImg.naturalWidth * sc;
+              const th = texImg.naturalHeight * sc;
+              fCtx.drawImage(texImg, (cw - tw) / 2, (ch - th) / 2, tw, th);
+              fCtx.restore();
+            }
+
+            const maskImg = window.__jsonPackState.imgCache.get(pack.id + '_efmask_' + efIdx);
+            if (maskImg && maskImg.naturalWidth) {
+              fCtx.save();
+              fCtx.globalCompositeOperation = 'destination-in';
+              fCtx.drawImage(maskImg, 0, 0, cw, ch);
+              fCtx.restore();
+            }
+
+            ctx.save();
+            ctx.drawImage(frostCanvas, 0, 0, cw, ch);
+            ctx.restore();
+            return;
+          }
           if (!ef || ef.type !== 'frostedTear') return;
           const side = ef.side || 'left';
           const coverage = Math.max(0.12, Math.min(0.65, Number(ef.coverage) || (isLandscape ? 0.25 : 0.31)));
@@ -13698,10 +13753,17 @@
             im.src = url;
           });
         };
-        return Promise.all([
+        const tasks = [
           loadOne(pack.overlayPng, pack.id + '_over'),
           loadOne(pack.underlayPng, pack.id + '_under')
-        ]);
+        ];
+        if (Array.isArray(pack.effects)) {
+          pack.effects.forEach((ef, idx) => {
+            if (ef && ef.maskPng) tasks.push(loadOne(ef.maskPng, pack.id + '_efmask_' + idx));
+            if (ef && ef.texturePng) tasks.push(loadOne(ef.texturePng, pack.id + '_eftex_' + idx));
+          });
+        }
+        return Promise.all(tasks);
       };
 
       const syncJsonPacksUI = () => {
@@ -13805,8 +13867,9 @@
               const exist = window.__jsonPackState.packs.findIndex(x => x.id === id);
               if (exist >= 0) window.__jsonPackState.packs[exist] = pack;
               else window.__jsonPackState.packs.unshift(pack);
-              window.__jsonPackState.imgCache.delete(id + '_over');
-              window.__jsonPackState.imgCache.delete(id + '_under');
+              for (const k of Array.from(window.__jsonPackState.imgCache.keys())) {
+                if (k.startsWith(id + '_')) window.__jsonPackState.imgCache.delete(k);
+              }
               await preloadPackImages(pack);
               syncJsonPacksUI();
               $('frameType').value = 'pack:' + id;
